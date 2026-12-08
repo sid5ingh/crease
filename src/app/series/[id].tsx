@@ -9,9 +9,9 @@ import { Icon, type IconName } from '../../components/Icon.tsx';
 import { MatchTicket, SeriesRace } from '../../components/HomeX.tsx';
 import { CountUp, Rise } from '../../components/motion.tsx';
 import { TeamCrest } from '../../components/TeamCrest.tsx';
-import { BigTitle, Button, FadeIn, IconButton, MetaPill, PressableScale, Screen, SectionLabel, Sheet, StatRow, useToast } from '../../components/ui.tsx';
+import { BigTitle, Button, FadeIn, IconButton, MetaPill, PressableScale, Screen, SectionLabel, Segmented, Sheet, StatRow, useToast } from '../../components/ui.tsx';
 import { Motif } from '../../components/Motif.tsx';
-import { matchState } from '../../engine/engine.ts';
+import { matchState, oversText } from '../../engine/engine.ts';
 import { careerStats, COMMON_TEAM, seriesState } from '../../engine/stats.ts';
 import type { Match } from '../../engine/types.ts';
 import { useMatches } from '../../store/matches.tsx';
@@ -57,6 +57,90 @@ function Leaders({ matches }: { matches: Match[] }) {
     <View style={[styles.leaders, !wide && { flexDirection: 'column' }]}>
       {col('Most runs', runs, (c) => c.batting.runs, ['run', 'runs'])}
       {col('Most wickets', wkts, (c) => c.bowling.wickets, ['wkt', 'wkts'])}
+    </View>
+  );
+}
+
+/**
+ * Everyone in the series, not just the top three: every batter by runs, every bowler by wickets, one table at a time
+ * (Batting / Bowling). The table's columns are the scorecard's own, so it reads like a series scorecard. A row opens
+ * the player.
+ */
+function SeriesTables({ matches }: { matches: Match[] }) {
+  const careers = useMemo(() => careerStats(matches), [matches]);
+  const [view, setView] = useState<'bat' | 'bowl'>('bat');
+  const { wide: wideTable } = useLayout();
+  const batters = careers
+    .filter((c) => c.batting.innings > 0)
+    .sort((a, b) => b.batting.runs - a.batting.runs || a.batting.balls - b.batting.balls || a.name.localeCompare(b.name));
+  const bowlers = careers
+    .filter((c) => c.bowling.balls > 0)
+    .sort((a, b) => b.bowling.wickets - a.bowling.wickets || a.bowling.runs / a.bowling.balls - b.bowling.runs / b.bowling.balls || a.name.localeCompare(b.name));
+  const bat = view === 'bat';
+  const rows = bat ? batters : bowlers;
+  const heads = bat ? ['Runs', 'B', 'SR', 'HS'] : ['Wkts', 'O', 'Econ', 'Best'];
+  const cells = (c: (typeof careers)[number]): string[] => {
+    if (bat) {
+      const b = c.batting;
+      return [String(b.runs), String(b.balls), b.balls ? ((b.runs * 100) / b.balls).toFixed(0) : '–', `${b.highest}${b.highestNotOut ? '*' : ''}`];
+    }
+    const w = c.bowling;
+    return [String(w.wickets), oversText(w.balls), w.balls ? ((w.runs * 6) / w.balls).toFixed(1) : '–', w.best ? `${w.best.wickets}/${w.best.runs}` : '–'];
+  };
+  const sub = (c: (typeof careers)[number]) => {
+    const b = c.batting;
+    const w = c.bowling;
+    if (bat) return `${b.innings} inn${b.innings === 1 ? '' : 's'}${b.notOuts ? ` · ${b.notOuts} n.o.` : ''}`;
+    return `${w.runs} runs${w.maidens ? ` · ${w.maidens} maiden${w.maidens === 1 ? '' : 's'}` : ''}`;
+  };
+  if (!batters.length && !bowlers.length) return null;
+  return (
+    <View style={{ gap: space.md }}>
+      <Segmented
+        options={[
+          { value: 'bat', label: `Batting · ${batters.length}` },
+          { value: 'bowl', label: `Bowling · ${bowlers.length}` },
+        ]}
+        value={view}
+        onChange={setView}
+      />
+      <View style={styles.table}>
+        <View style={styles.tableHead}>
+          <Text style={[styles.tableHeadText, { flex: 1 }]}>{bat ? 'Batter' : 'Bowler'}</Text>
+          {heads.map((h, i) => (
+            <Text key={h} style={[styles.tableHeadText, styles.tableNum, i === 0 && styles.tableLead]}>
+              {h}
+            </Text>
+          ))}
+        </View>
+        {rows.map((c, i) => {
+          const v = cells(c);
+          return (
+            <PressableScale
+              key={c.key}
+              scaleTo={0.98}
+              onPress={() => router.push({ pathname: '/player/[key]', params: { key: c.key } })}
+              style={[styles.tableRow, i > 0 && styles.tableHair]}
+              accessibilityLabel={`${i + 1}. ${c.name}: ${heads.map((h, k) => `${h} ${v[k]}`).join(', ')}`}
+            >
+              <Text style={styles.tableRank}>{i + 1}</Text>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.tableName} numberOfLines={1}>
+                  {wideTable ? c.name : short(c.name)}
+                </Text>
+                <Text style={styles.tableSub} numberOfLines={1}>
+                  {sub(c)}
+                </Text>
+              </View>
+              {v.map((x, k) => (
+                <Text key={k} style={[styles.tableNum, styles.tableCell, k === 0 && styles.tableLead, k === 0 && styles.tableLeadValue]}>
+                  {x}
+                </Text>
+              ))}
+            </PressableScale>
+          );
+        })}
+      </View>
     </View>
   );
 }
@@ -344,6 +428,8 @@ export default function SeriesScreen() {
                   <>
                     <SectionLabel sub="this series">Leaders</SectionLabel>
                     <Leaders matches={s.matches} />
+                    <SectionLabel sub="everyone">Series stats</SectionLabel>
+                    <SeriesTables matches={s.matches} />
                   </>
                 )}
               </View>
@@ -461,6 +547,18 @@ const styles = StyleSheet.create({
 
   // Leaders: two grouped lists.
   leaders: { flexDirection: 'row', gap: space.sm },
+  table: { backgroundColor: colors.surface, borderRadius: radius.xl, paddingHorizontal: space.md, paddingBottom: space.xs },
+  tableHead: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: space.md, paddingBottom: space.sm, paddingLeft: 28, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.border },
+  tableHeadText: { color: colors.faint, fontSize: 12, ...font.semibold },
+  tableRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 56 },
+  tableHair: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  tableRank: { width: 20, color: colors.faint, fontSize: 13, textAlign: 'center', ...font.bold, ...type.num },
+  tableName: { color: colors.text, fontSize: 15, ...font.semibold },
+  tableSub: { color: colors.faint, fontSize: 12, ...font.medium, marginTop: 1 },
+  tableNum: { width: 34, textAlign: 'right', ...type.num },
+  tableCell: { color: colors.muted, fontSize: 14, ...font.semibold },
+  tableLead: { width: 42 },
+  tableLeadValue: { color: colors.text, fontSize: 17, ...font.heavy },
   leaderCol: { flex: 1, backgroundColor: colors.surface, borderRadius: radius.xl, paddingHorizontal: space.md, paddingVertical: space.md },
   leaderTitle: { color: colors.muted, fontSize: 13, ...font.semibold, marginBottom: 4 },
   leaderRow: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
