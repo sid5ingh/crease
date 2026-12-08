@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { sampleSeason } from '../demo/sampleSeason.ts';
 import { matchState } from './engine.ts';
 import { careerStats } from './stats.ts';
-import { BALLS_TO_CALL, bigHits, headToHead, matchups, records, rivalry, rivalryContext, verdict } from './records.ts';
+import { BALLS_TO_CALL, bigHits, headToHead, hitFor, matchups, records, rivalry, rivalryContext, verdict } from './records.ts';
 
 const { matches } = sampleSeason(new Date('2026-10-23T12:00:00Z'));
 
@@ -139,6 +139,17 @@ test('whom a batter has hit boundaries off adds up to their own sixes and fours'
     assert.equal(hits.reduce((n, h) => n + h.sixes, 0), c.batting.sixes, `${c.name}: sixes`);
     assert.equal(hits.reduce((n, h) => n + h.fours, 0), c.batting.fours, `${c.name}: fours`);
     assert.ok(hits.every((h) => h.sixes + h.fours > 0));
+    assert.ok(hits.every((h, i) => i === 0 || hits[i - 1].sixes >= h.sixes), `${c.name}: most sixes first`);
+  }
+});
+
+test('who has hit a bowler for boundaries adds up to the sixes and fours they went for', () => {
+  const duels = matchups(matches);
+  for (const c of careerStats(matches)) {
+    const hits = hitFor(duels, c.key);
+    assert.equal(hits.reduce((n, h) => n + h.sixes, 0), c.bowling.sixes, `${c.name}: sixes conceded`);
+    assert.equal(hits.reduce((n, h) => n + h.fours, 0), c.bowling.fours, `${c.name}: fours conceded`);
+    assert.ok(hits.every((h) => h.bowlerKey === c.key && h.sixes + h.fours > 0));
     assert.ok(hits.every((h, i) => i === 0 || hits[i - 1].sixes >= h.sixes), `${c.name}: most sixes first`);
   }
 });

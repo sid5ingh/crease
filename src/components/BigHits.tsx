@@ -14,8 +14,10 @@ const SHOWN = 5;
  * bowler, the sixes and fours big, how often one came); the rest follow two to a row, each tile its rank, the bowler
  * and their sixes as the one big number with the fours beside it. No bars: the numbers carry it. Tapping any tile
  * opens the whole duel; long lists show the top few.
+ *
+ * `conceded`: the other way round, on a bowler's tab: the batters who have hit them, hardest hitter first.
  */
-export function BigHits({ hits, first, limit = SHOWN }: { hits: BigHit[]; first: string; limit?: number }) {
+export function BigHits({ hits, first, limit = SHOWN, conceded }: { hits: BigHit[]; first: string; limit?: number; conceded?: boolean }) {
   const [all, setAll] = useState(false);
   const tone = usePageTone();
   if (!hits.length) return null;
@@ -28,33 +30,43 @@ export function BigHits({ hits, first, limit = SHOWN }: { hits: BigHit[]; first:
   const shown = all ? rest : rest.slice(0, Math.max(0, limit - 1));
   const open = (h: BigHit) => router.push({ pathname: '/rivalry', params: { bat: h.batterKey, bowl: h.bowlerKey } });
   const hitsOf = (h: BigHit) => h.sixes + h.fours;
+  // Whose name each tile carries: the bowler hit, or the batter who hit.
+  const who = (h: BigHit) => (conceded ? h.batter : h.bowler);
+  const whoKey = (h: BigHit) => (conceded ? h.batterKey : h.bowlerKey);
+  const says = (h: BigHit) =>
+    conceded
+      ? `${h.batter} hit ${first} for ${h.sixes} sixes and ${h.fours} fours, in ${h.balls} balls over ${h.matches} ${h.matches === 1 ? 'match' : 'matches'}`
+      : `${first} hit ${h.sixes} sixes and ${h.fours} fours off ${h.bowler}, in ${h.balls} balls over ${h.matches} ${h.matches === 1 ? 'match' : 'matches'}`;
   const every = hitsOf(lead) ? Math.round(lead.balls / hitsOf(lead)) : 0;
   const plural = (n: number, one: string, many = `${one}s`) => (n === 1 ? one : many);
   return (
     <>
       <SectionLabel
-        sub="by bowler"
+        sub={conceded ? 'by batter' : 'by bowler'}
         right={
-          <Text style={styles.totals} accessibilityLabel={`${first} has hit ${sixes} sixes and ${fours} fours`}>
+          // A bowler's totals sit in Conceded just above, so only the batting side repeats them here.
+          conceded ? undefined : (
+          <Text style={styles.totals} accessibilityLabel={conceded ? `${first} has gone for ${sixes} sixes and ${fours} fours` : `${first} has hit ${sixes} sixes and ${fours} fours`}>
             <Text style={[styles.totalNum, { color: sixInk }]}>{sixes}</Text> × 6 <Text style={styles.totalNum}>{fours}</Text> × 4
           </Text>
+          )
         }
       >
-        Big hits
+        {conceded ? 'Hit for' : 'Big hits'}
       </SectionLabel>
       <View style={styles.bento}>
         <PressableScale
           scaleTo={0.98}
           onPress={() => open(lead)}
           style={styles.lead}
-          accessibilityLabel={`Favourite target: ${lead.bowler}. ${lead.sixes} sixes and ${lead.fours} fours in ${lead.balls} balls`}
+          accessibilityLabel={`${conceded ? 'Hardest hitter' : 'Favourite target'}: ${who(lead)}. ${lead.sixes} sixes and ${lead.fours} fours in ${lead.balls} balls`}
         >
           <View style={styles.leadTop}>
-            <PlayerAvatar name={lead.bowler} size={56} />
+            <PlayerAvatar name={who(lead)} size={56} />
             <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-              <Text style={[styles.eyebrow, { color: sixInk }]}>FAVOURITE TARGET</Text>
+              <Text style={[styles.eyebrow, { color: sixInk }]}>{conceded ? 'HARDEST HITTER' : 'FAVOURITE TARGET'}</Text>
               <Text style={styles.leadName} numberOfLines={1}>
-                {lead.bowler}
+                {who(lead)}
               </Text>
             </View>
             <Icon name="chevron-forward" size={16} color={colors.faint} />
@@ -79,19 +91,19 @@ export function BigHits({ hits, first, limit = SHOWN }: { hits: BigHit[]; first:
         <View style={styles.grid}>
           {shown.map((h, i) => (
             <PressableScale
-              key={h.bowlerKey}
+              key={whoKey(h)}
               scaleTo={0.97}
               onPress={() => open(h)}
               wrapStyle={styles.cell}
               style={styles.tile}
-              accessibilityLabel={`${first} hit ${h.sixes} sixes and ${h.fours} fours off ${h.bowler}, in ${h.balls} balls over ${h.matches} ${plural(h.matches, 'match', 'matches')}`}
+              accessibilityLabel={says(h)}
             >
               <View style={styles.tileTop}>
-                <PlayerAvatar name={h.bowler} size={36} />
+                <PlayerAvatar name={who(h)} size={36} />
                 <Text style={styles.rank}>{i + 2}</Text>
               </View>
               <Text style={styles.name} numberOfLines={1}>
-                {h.bowler}
+                {who(h)}
               </Text>
               <View style={styles.tileNums}>
                 <Text style={[styles.tileSix, { color: h.sixes ? sixInk : colors.faint }]}>{h.sixes}</Text>
@@ -104,8 +116,8 @@ export function BigHits({ hits, first, limit = SHOWN }: { hits: BigHit[]; first:
           ))}
         </View>
         {rest.length > limit - 1 && (
-          <PressableScale scaleTo={0.97} onPress={() => setAll(!all)} style={styles.more} accessibilityLabel={all ? 'Show fewer' : `Show all ${hits.length} bowlers`}>
-            <Text style={styles.moreText}>{all ? 'Show fewer' : `All ${hits.length} bowlers`}</Text>
+          <PressableScale scaleTo={0.97} onPress={() => setAll(!all)} style={styles.more} accessibilityLabel={all ? 'Show fewer' : `Show all ${hits.length} ${conceded ? 'batters' : 'bowlers'}`}>
+            <Text style={styles.moreText}>{all ? 'Show fewer' : `All ${hits.length} ${conceded ? 'batters' : 'bowlers'}`}</Text>
             <Icon name={all ? 'chevron-up' : 'chevron-down'} size={14} color={colors.muted} />
           </PressableScale>
         )}

@@ -326,8 +326,11 @@ export function matchups(matches: Match[]): Matchup[] {
   return [...pairs.values()].map(({ seen: _, ...p }) => p);
 }
 
-/** A bowler a batter has hit boundaries off, with how many of each. */
-export type BigHit = { bowler: string; bowlerKey: string; batterKey: string; sixes: number; fours: number; balls: number; matches: number };
+/** A duel with boundaries in it: a bowler a batter has hit, or a batter who has hit a bowler, with how many of each. */
+export type BigHit = { batter: string; bowler: string; bowlerKey: string; batterKey: string; sixes: number; fours: number; balls: number; matches: number };
+
+const hitOf = (d: Matchup): BigHit => ({ batter: d.batter, bowler: d.bowler, bowlerKey: d.bowlerKey, batterKey: d.batterKey, sixes: d.sixes, fours: d.fours, balls: d.balls, matches: d.matches });
+const hardest = (a: BigHit, b: BigHit) => b.sixes - a.sixes || b.fours - a.fours || a.balls - b.balls;
 
 /**
  * Whom a batter has hit sixes and fours off: one row per bowler who has gone for at least one, most sixes first, then
@@ -336,8 +339,16 @@ export type BigHit = { bowler: string; bowlerKey: string; batterKey: string; six
 export function bigHits(duels: Matchup[], batterKey: string): BigHit[] {
   return duels
     .filter((d) => d.batterKey === batterKey && (d.sixes > 0 || d.fours > 0))
-    .map((d) => ({ bowler: d.bowler, bowlerKey: d.bowlerKey, batterKey: d.batterKey, sixes: d.sixes, fours: d.fours, balls: d.balls, matches: d.matches }))
-    .sort((a, b) => b.sixes - a.sixes || b.fours - a.fours || a.balls - b.balls);
+    .map(hitOf)
+    .sort(hardest);
+}
+
+/** The other way round: who has hit a bowler for sixes and fours, hardest hitter first (same order as bigHits). */
+export function hitFor(duels: Matchup[], bowlerKey: string): BigHit[] {
+  return duels
+    .filter((d) => d.bowlerKey === bowlerKey && (d.sixes > 0 || d.fours > 0))
+    .map(hitOf)
+    .sort(hardest);
 }
 
 /** Everything between one batter and one bowler: the numbers, every meeting ball by ball, and the other way round. */

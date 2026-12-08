@@ -15,7 +15,7 @@ import { MatchRatings } from '../../components/Ratings.tsx';
 import { BigHits } from '../../components/BigHits.tsx';
 import { playerRatings } from '../../engine/ratings.ts';
 import { BOWLER_WICKETS, matchState, oversText } from '../../engine/engine.ts';
-import { BALLS_TO_CALL, bigHits, matchups, type Matchup } from '../../engine/records.ts';
+import { BALLS_TO_CALL, bigHits, hitFor, matchups, type Matchup } from '../../engine/records.ts';
 import type { Match, WicketKind } from '../../engine/types.ts';
 import {
   battingAverage,
@@ -472,6 +472,8 @@ export default function PlayerProfile() {
   const byOuts = (a: Matchup, b: Matchup) => b.outs - a.outs || a.balls - b.balls;
   const nemeses = duels.filter((d) => d.batterKey === c.key && d.outs > 0).sort(byOuts).slice(0, 6);
   const hits = bigHits(duels, c.key);
+  // And the other way round: who has hit them for sixes and fours.
+  const hitBy = hitFor(duels, c.key);
   const bunnies = duels.filter((d) => d.bowlerKey === c.key && d.outs > 0).sort(byOuts).slice(0, 6);
   const firstName = c.name.split(' ')[0];
   const role = c.batting.innings && c.bowling.balls ? (c.batting.runs >= 50 && c.bowling.wickets >= 3 ? 'All-rounder' : c.bowling.wickets * 12 > c.batting.runs ? 'Bowler' : 'Batter') : c.bowling.balls ? 'Bowler' : c.batting.innings ? 'Batter' : 'Fielder';
@@ -754,6 +756,7 @@ export default function PlayerProfile() {
       </>
     ),
     bigHits: <BigHits hits={hits} first={firstName} />,
+    hitFor: <BigHits hits={hitBy} first={firstName} conceded />,
 
     // ── Bowling ──
     bowlHero: c.bowling.balls ? (
@@ -764,7 +767,18 @@ export default function PlayerProfile() {
             <View style={{ flex: 1, minWidth: 0 }} accessibilityLabel={`${c.bowling.wickets} wickets`}>
               <Text style={styles.tileLabel}>Wickets</Text>
               <CountUp value={c.bowling.wickets} style={styles.heroCardFig} />
-              <Text style={styles.tileFoot}>in {c.bowling.innings} innings</Text>
+              {/* The best figures ride under the wickets, a tap from their scorecard. */}
+              {best ? (
+                <PressableScale scaleTo={0.95} hitSlop={8} onPress={() => openCard(best.matchId)} accessibilityLabel={`Best figures ${bestFigures(c)} against ${best.opponent}, ${day(best.date)}. Open the scorecard`} style={styles.bestRow}>
+                  <Icon name="trophy" size={13} color={colors.gold} />
+                  <Text style={styles.tileFoot}>
+                    Best <Text style={styles.bestFig}>{bestFigures(c)}</Text>
+                  </Text>
+                  <Icon name="chevron-forward" size={12} color={colors.faint} />
+                </PressableScale>
+              ) : (
+                <Text style={styles.tileFoot}>in {c.bowling.innings} innings</Text>
+              )}
             </View>
             <View style={styles.vRule} />
             <View style={{ flex: 1, minWidth: 0 }} accessibilityLabel={`Economy ${fmt(economy(c), 2)}`}>
@@ -775,19 +789,9 @@ export default function PlayerProfile() {
               <Text style={styles.tileFoot}>runs an over</Text>
             </View>
           </View>
-          {/* Two rows of three, as the batting tab has: the same grid on both, so the eye knows where to look. */}
+          {/* Two rows of three, as the batting tab has: what they gave and bowled, then what each wicket cost. */}
           <View style={styles.bentoRow}>
-            {best ? (
-              <PressableScale scaleTo={0.97} wrapStyle={{ flex: 1 }} onPress={() => openCard(best.matchId)} accessibilityLabel={`Best figures ${bestFigures(c)} against ${best.opponent}, ${day(best.date)}. Open the scorecard`} style={[styles.tile, { flex: 1 }]}>
-                <View style={styles.tileHead}>
-                  <Icon name="trophy" size={14} color={colors.gold} />
-                  <Text style={styles.tileLabel}>Best</Text>
-                </View>
-                <Text style={styles.tileBig} numberOfLines={1} adjustsFontSizeToFit>{bestFigures(c)}</Text>
-              </PressableScale>
-            ) : (
-              <Tile label="Best" value={bestFigures(c)} />
-            )}
+            <Tile label="Runs" value={c.bowling.runs} />
             <Tile label="Overs" value={bowlingOvers(c)} />
             <Tile label="Maidens" value={c.bowling.maidens} />
           </View>
@@ -941,8 +945,8 @@ export default function PlayerProfile() {
           : pane([sections.batHero, sections.inningsChart, sections.shots, sections.batRuns, sections.dismissals, sections.bigHits])
         : tab === 'bowling'
           ? wide
-            ? two([sections.bowlHero, sections.spells], [sections.took, sections.bowlRuns])
-            : pane([sections.bowlHero, sections.spells, sections.took, sections.bowlRuns])
+            ? two([sections.bowlHero, sections.spells, sections.hitFor], [sections.took, sections.bowlRuns])
+            : pane([sections.bowlHero, sections.spells, sections.took, sections.bowlRuns, sections.hitFor])
           : wide
             ? <View key={tab} style={{ maxWidth: 720 }}>{sections.record}{sections.matches}</View>
             : pane([sections.record, sections.matches]);
@@ -1125,6 +1129,8 @@ const styles = StyleSheet.create({
   formScore: { alignItems: 'center' },
   heroCard: { flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: space.xl },
   heroCardFig: { color: colors.text, fontSize: 64, lineHeight: 70, ...font.heavy, letterSpacing: -2.6, ...type.num },
+  bestRow: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start' },
+  bestFig: { color: colors.text, ...font.bold, ...type.num },
   vRule: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', backgroundColor: colors.border },
 
   // Bars, one per match.
