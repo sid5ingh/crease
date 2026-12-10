@@ -1049,12 +1049,14 @@ export default function TeamsScreen() {
     return (
       <Screen>
         <ScrollView contentContainerStyle={widePad(layout.gutter)} keyboardShouldPersistTaps="handled">
+          <Flood motif="stumps" tint={FIELD} height={edge.height} fade={edge.fade} />
           <Page>
-            <WideHead title="Teams" sub={a && b ? `${standing}. The two sides, how strong they are, and fair teams for the next match` : 'Strength and fair sides'} />
-            <View style={{ gap: space.lg }}>
+            {/* The title and the two sides' doors sit on the colour, as on a phone; the flood fades out under them. */}
+            <FloodZone tint={FIELD} onLayout={edge.onLayout}>
+              <WideHead onTint title="Teams" sub={a && b ? `${standing}. The two sides, how strong they are, and fair teams for the next match` : 'Strength and fair sides'} />
               <TeamDoors table={table} />
-              {body}
-            </View>
+            </FloodZone>
+            <View style={{ gap: space.lg, marginTop: space.lg }}>{body}</View>
           </Page>
         </ScrollView>
       </Screen>

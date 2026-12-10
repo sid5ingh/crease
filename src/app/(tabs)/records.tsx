@@ -317,6 +317,12 @@ export default function Records() {
       icon: 'flash',
       items: r.fastest.map((x) => ({ title: x.name, sub: `${x.runs} off ${x.balls} v ${x.vs} · ${day(x.date)}`, value: (x.runs * 100) / x.balls, display: ((x.runs * 100) / x.balls).toFixed(0), unit: ' SR', avatar: x.name, onPress: openPlayer(x.key) })),
     },
+    {
+      key: 'f50',
+      label: 'Fastest 50',
+      icon: 'timer',
+      items: r.fastestFifties.map((x) => ({ title: x.name, sub: `went on to ${x.runs}${x.notOut ? '*' : ''} off ${x.balls} v ${x.vs} · ${day(x.date)}`, value: -x.at, display: String(x.at), unit: ' balls', avatar: x.name, onPress: openPlayer(x.key) })),
+    },
     { key: 'part', label: 'Biggest partnerships', icon: 'people', items: r.partnerships.map((x) => ({ title: x.names, sub: `${plural(x.balls, 'ball')} · ${x.team} v ${x.vs} · ${day(x.date)}`, value: x.runs, display: String(x.runs), onPress: openMatch(x.matchId) })) },
     { key: '6s', label: 'Most sixes', icon: 'rocket', items: r.mostSixes.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: '4s', label: 'Most fours', icon: 'arrow-forward-circle', items: r.mostFours.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },

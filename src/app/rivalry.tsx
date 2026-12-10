@@ -218,13 +218,17 @@ export default function RivalryScreen() {
 
   if (!r) {
     return (
-      <Screen>
-        <View style={styles.plainBar}>
-          <IconButton icon="chevron-back" label="Back" onPress={back} />
-        </View>
+      <Screen style={{ paddingTop: 0 }}>
         {/* Never a dead end: with no pair (or a pair who haven't met), the most-played duels to pick from. */}
-        <ScrollView contentContainerStyle={{ padding: space.lg, paddingBottom: insets.bottom + space.xxl }}>
-          <BigTitle title="Rivalries" sub={bat && bowl ? 'these two haven’t met' : 'bat v ball'} />
+        <ScrollView contentContainerStyle={{ paddingHorizontal: wide ? layout.gutter : space.lg, paddingTop: insets.top + space.sm, paddingBottom: insets.bottom + space.xxl }}>
+          <Flood motif="duel" tint={FIELD} height={edge.height} fade={edge.fade} />
+          <FloodZone tint={FIELD} onLayout={edge.onLayout}>
+            <View style={{ flexDirection: 'row', marginBottom: space.md }}>
+              <GlassButton icon="chevron-back" label="Back" onPress={back} />
+            </View>
+            <BigTitle onTint title="Rivalries" sub={bat && bowl ? 'these two haven’t met' : 'bat v ball'} />
+          </FloodZone>
+          <View style={{ height: AFTER_FLOOD }} />
           <SectionLabel sub="most balls first">Duels</SectionLabel>
           <View style={styles.duels}>
             {[...all]

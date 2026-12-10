@@ -6,6 +6,8 @@ import type { Match, Team, WicketKind } from './types.ts';
 
 type Where = { vs: string; date: number; matchId: string };
 export type ScoreRecord = Where & { name: string; key: string; team: string; runs: number; balls: number; notOut: boolean };
+/** A fifty and the balls it took: `at`, the balls faced when the batter's own runs first reached 50. */
+export type FiftyRecord = ScoreRecord & { at: number };
 export type BowlingRecord = Where & { name: string; key: string; team: string; wickets: number; runs: number; overs: string };
 export type PartnershipRecord = Where & { names: string; team: string; runs: number; balls: number };
 export type TotalRecord = Where & { team: string; runs: number; wickets: number; overs: string; /** A chase that got there: not a low total, however few runs it needed. */ wonChase: boolean };
@@ -108,6 +110,26 @@ export function records(matches: Match[]) {
       return { ...where(m, s), name: nameOf(m, b.id), key: side.key, team: side.label, runs: b.runs, balls: b.balls, notOut: !b.out };
     }),
   );
+  // Fifties, by the balls they took: the striker's own runs and balls (no-balls are faced, wides aren't; byes and
+  // leg-byes aren't theirs) walked delivery by delivery until they first reach 50.
+  const fifties: FiftyRecord[] = all.flatMap(({ m, s }) => {
+    const runs = new Map<string, number>();
+    const balls = new Map<string, number>();
+    const at = new Map<string, number>();
+    for (const d of s.log) {
+      const id = d.striker;
+      if (!id || at.has(id)) continue;
+      if (d.ball.extra !== 'wide') balls.set(id, (balls.get(id) ?? 0) + 1);
+      if (!d.ball.extra || d.ball.extra === 'noball') runs.set(id, (runs.get(id) ?? 0) + d.ball.runs);
+      if ((runs.get(id) ?? 0) >= 50) at.set(id, balls.get(id) ?? 0);
+    }
+    return s.batters.flatMap((b) => {
+      const n = at.get(b.id);
+      const side = sideOf(m, b.id);
+      if (n === undefined || !side) return [];
+      return [{ ...where(m, s), name: nameOf(m, b.id), key: side.key, team: side.label, runs: b.runs, balls: b.balls, notOut: !b.out, at: n }];
+    });
+  });
   const bowling: BowlingRecord[] = all.flatMap(({ m, s }) =>
     s.bowlers
       .filter((b) => b.balls)
@@ -213,6 +235,8 @@ export function records(matches: Match[]) {
       scores.filter((x) => x.balls >= 15),
       (x) => x.runs / x.balls,
     ),
+    // Fewest balls first; a tie goes to the bigger innings.
+    fastestFifties: top(fifties, (x) => -x.at * 1000 + x.runs),
     partnerships: top(partnerships, (x) => x.runs),
     highestTotals: top(totals, (x) => x.runs),
     lowestTotals: top(totals.filter((x) => !x.wonChase), (x) => -x.runs, 3),

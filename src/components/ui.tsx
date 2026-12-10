@@ -527,6 +527,7 @@ export function WideHead({
   onBack,
   right,
   lead,
+  onTint,
 }: {
   title: string;
   sub?: ReactNode;
@@ -534,16 +535,18 @@ export function WideHead({
   right?: ReactNode;
   /** Before the title, after Back: a crest or a photo. */
   lead?: ReactNode;
+  /** On a page's flood: white type. */
+  onTint?: boolean;
 }) {
   return (
     <View style={styles.wideHead}>
       {onBack && <IconButton icon="chevron-back" label="Back" onPress={onBack} />}
       {lead}
       <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.wideTitle} numberOfLines={1}>
+        <Text style={[styles.wideTitle, onTint && { color: '#FFFFFF' }]} numberOfLines={1}>
           {title}
         </Text>
-        {sub ? <Text style={styles.wideSub} numberOfLines={1}>{sub}</Text> : null}
+        {sub ? <Text style={[styles.wideSub, onTint && { color: 'rgba(255,255,255,0.82)' }]} numberOfLines={1}>{sub}</Text> : null}
       </View>
       {right ? <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>{right}</View> : null}
     </View>

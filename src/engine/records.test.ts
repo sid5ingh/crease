@@ -153,3 +153,16 @@ test('who has hit a bowler for boundaries adds up to the sixes and fours they we
     assert.ok(hits.every((h, i) => i === 0 || hits[i - 1].sixes >= h.sixes), `${c.name}: most sixes first`);
   }
 });
+
+test('fastest fifties: fewest balls first, each reached inside its innings', () => {
+  const r = records(matches);
+  assert.ok(r.fastestFifties.length > 0, 'the sample season has fifties');
+  for (const x of r.fastestFifties) {
+    assert.ok(x.runs >= 50, 'only innings that reached 50');
+    assert.ok(x.at > 0 && x.at <= x.balls, 'reached 50 within the balls faced');
+    assert.ok(x.at >= 9, 'no one gets 50 in fewer than nine balls of sixes');
+  }
+  assert.ok(r.fastestFifties.every((x, i, xs) => i === 0 || xs[i - 1].at <= x.at));
+  // An innings that ended on exactly 50 took all its balls to get there.
+  for (const x of r.fastestFifties.filter((y) => y.runs === 50)) assert.equal(x.at, x.balls);
+});

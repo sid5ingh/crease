@@ -7,6 +7,7 @@ import { Animated, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput,
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlayerAvatar } from '../../components/Avatar.tsx';
 import { AFTER_FLOOD, Flood, Glass, ScrollEdgeBar, GlassButton, useFloodEdge, FloodZone, HeroCard } from '../../components/Glass.tsx';
+import { Motif } from '../../components/Motif.tsx';
 import { useLayout, Page, widePad } from '../../components/layout.tsx';
 import { StatsNav } from '../../components/StatsNav.tsx';
 import { TeamCrest } from '../../components/TeamCrest.tsx';
@@ -418,13 +419,16 @@ export default function Players() {
     return (
       <Screen>
         <ScrollView contentContainerStyle={widePad(layout.gutter)} keyboardShouldPersistTaps="handled">
+          <Flood motif="players" tint={tint} height={edge.height} fade={edge.fade} />
           <Page>
-            <View style={{ maxWidth: 420 }}>
-              <StatsNav />
-            </View>
-            <View style={{ height: space.lg }} />
-            <WideHead title="Stats" sub={`${headline} · ${sub}`} right={<Button variant="ghost" icon="people-outline" label="Squad" onPress={() => router.push('/squad')} style={styles.headButton} />} />
-            <View style={styles.filters}>
+            <FloodZone tint={tint} onLayout={edge.onLayout}>
+              <View style={{ maxWidth: 420 }}>
+                <StatsNav onTint />
+              </View>
+              <View style={{ height: space.lg }} />
+              <WideHead onTint title="Stats" sub={`${headline} · ${sub}`} right={<GlassButton icon="people-outline" label="The squad" onPress={() => router.push('/squad')} />} />
+            </FloodZone>
+            <View style={[styles.filters, { marginTop: AFTER_FLOOD }]}>
               <View style={{ width: 320 }}>{boards}</View>
               {search}
             </View>
@@ -434,6 +438,7 @@ export default function Players() {
               <FadeIn key={`p-${key}`} style={{ marginTop: space.xl }}>
                 <LinearGradient colors={tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.panel}>
                   <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)']} style={StyleSheet.absoluteFill} />
+                  <Motif kind="players" opacity={0.06} />
                   <View style={styles.pills}>
                     <MetaPill onTint icon="podium-outline" label={BOARDS[board].most} />
                     <MetaPill onTint icon="people-outline" label={`${ranked.length} ${BOARDS[board].noun}`} />
@@ -551,7 +556,6 @@ const styles = StyleSheet.create({
   mainValue: { color: colors.text, fontSize: 24, lineHeight: 28, ...font.heavy, letterSpacing: -0.6, ...type.num },
   mainUnit: { color: colors.faint, fontSize: 13, ...font.medium },
 
-  headButton: { height: 46 },
   filters: { flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' },
   panel: { borderRadius: 28, padding: space.xl, overflow: 'hidden', gap: space.lg },
 

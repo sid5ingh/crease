@@ -40,6 +40,7 @@ function HeroShell({ bare, tint, children }: { bare?: boolean; tint: [string, st
   return (
     <LinearGradient colors={tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
       <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)']} style={StyleSheet.absoluteFill} />
+      <Motif kind="seam" opacity={0.06} />
       {children}
     </LinearGradient>
   );
@@ -51,6 +52,7 @@ function HeroFrame({ panel, tint, children }: { panel: boolean; tint: [string, s
   return (
     <LinearGradient colors={tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.hero}>
       <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)']} style={StyleSheet.absoluteFill} />
+      <Motif kind="seam" opacity={0.06} />
       {children}
     </LinearGradient>
   );
@@ -865,8 +867,11 @@ export default function Home() {
     return (
       <Screen>
         <ScrollView contentContainerStyle={widePad(layout.gutter)}>
+          <Flood tint={floodTint} height={edge.height} fade={edge.fade} />
           <Page>
-            <WideHead title="Matchday" sub={`${live.length ? `${live.length} on now · ` : ''}${done.length} played this season`} />
+            <FloodZone tint={floodTint} onLayout={edge.onLayout}>
+              <WideHead onTint title="Matchday" sub={`${live.length ? `${live.length} on now · ` : ''}${done.length} played this season`} />
+            </FloodZone>
             {pieces.asked}
             <Columns weights={[3, 2]} tablet={twoUp ? 2 : 1} gap={space.lg}>
               <View>
