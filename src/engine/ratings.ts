@@ -162,7 +162,7 @@ export function ratedSquad(matches: Match[], squad: SquadPlayer[]): SquadPlayer[
 
 
 /** A place in the team of a series: who, their average rating, and what they were picked for. */
-export type XIPick = { key: string; name: string; rating: number; matches: number; role: 'bat' | 'bowl' | 'ar' };
+export type XIPick = { key: string; name: string; rating: number; matches: number; role: 'bat' | 'bowl' | 'ar'; /** Keeps wicket for this XI: the one in it who kept most. */ keeper?: boolean };
 
 /**
  * The best XI from a run of matches, picked as a selector would: the highest average ratings, but a side needs bowlers,
@@ -171,9 +171,15 @@ export type XIPick = { key: string; name: string; rating: number; matches: numbe
  */
 export function teamOfSeries(matches: Match[], size = 11): XIPick[] {
   const by = new Map<string, { ratings: number[]; bat: number[]; bowl: number[]; name: string }>();
+  const kept = new Map<string, number>();
   for (const m of matches) {
     const names = new Map<string, string>();
-    for (const t of m.teams) for (const p of t.players) if (!isPlaceholder(p.name)) names.set(keyFor(t, p), displayName(p.name));
+    for (const t of m.teams)
+      for (const p of t.players) {
+        if (isPlaceholder(p.name)) continue;
+        names.set(keyFor(t, p), displayName(p.name));
+        if (t.keeper === p.id || p.role === 'wk') kept.set(keyFor(t, p), (kept.get(keyFor(t, p)) ?? 0) + (t.keeper === p.id ? 1 : 0.5));
+      }
     for (const [key, r] of matchRatings(m)) {
       const x = by.get(key) ?? { ratings: [], bat: [], bowl: [], name: names.get(key) ?? key };
       x.ratings.push(r.rating);
@@ -203,7 +209,9 @@ export function teamOfSeries(matches: Match[], size = 11): XIPick[] {
     xi.splice(xi.length - 1 - out, 1, spare.shift()!);
   }
   const order = { bat: 0, ar: 1, bowl: 2 };
+  const gloves = [...xi].sort((a, b) => (kept.get(b.key) ?? 0) - (kept.get(a.key) ?? 0))[0];
+  const keeperKey = gloves && (kept.get(gloves.key) ?? 0) > 0 ? gloves.key : null;
   return xi
     .sort((a, b) => order[a.role] - order[b.role] || b.batPts - a.batPts)
-    .map(({ key, name, rating, matches, role }) => ({ key, name, rating, matches, role }));
+    .map(({ key, name, rating, matches, role }) => ({ key, name, rating, matches, role, ...(key === keeperKey ? { keeper: true } : {}) }));
 }

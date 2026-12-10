@@ -8,6 +8,7 @@ import { AFTER_FLOOD, Flood, Glass, ScrollEdgeBar, useFloodEdge, FloodZone, Hero
 import { Columns, Page, useLayout } from '../../components/layout.tsx';
 import { BigTitle, Card, FadeIn, inYear, matchYears, MetaPill, PressableScale, Screen, SectionLabel, StatRow, useToast, type IconName } from '../../components/ui.tsx';
 import { WrappedEntry } from '../../components/Wrapped.tsx';
+import { TeamXI } from '../../components/TeamXI.tsx';
 import { Rise } from '../../components/motion.tsx';
 import { BrassIcon } from '../../components/HonoursBoard.tsx';
 import { StatsNav } from '../../components/StatsNav.tsx';
@@ -230,6 +231,7 @@ export default function Awards() {
   const { wide } = layout;
   const years = useMemo(() => matchYears(every), [every]);
   const [year, setYear] = useState<number | null>(null);
+  const seasonMatches = useMemo(() => inYear(every, year), [every, year]);
   const awards = useMemo(() => seasonAwards(inYear(every, year)), [every, year, squad]);
   const careers = useMemo(() => careerStats(inYear(every, year)), [every, year, squad]);
   const headline = awards.find((a) => a.id === 'mvp');
@@ -251,6 +253,12 @@ export default function Awards() {
       <View style={{ marginTop: runnersUp ? space.lg : 0, marginBottom: space.sm }}>
         <WrappedEntry matches={inYear(every, year)} label={year === null ? 'Every season' : `${year} season`} notify={toast.show} />
       </View>
+      {seasonMatches.length > 1 && (
+        <>
+          <SectionLabel sub="by rating">{year === null && years.length > 1 ? 'Team of every season' : 'Team of the season'}</SectionLabel>
+          <TeamXI matches={seasonMatches} />
+        </>
+      )}
       {cards.length > 0 && (
         <SectionLabel flush={false} sub={`${cards.length} ${cards.length === 1 ? 'award' : 'awards'}`}>
           Trophy cabinet
