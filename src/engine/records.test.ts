@@ -166,3 +166,11 @@ test('fastest fifties: fewest balls first, each reached inside its innings', () 
   // An innings that ended on exactly 50 took all its balls to get there.
   for (const x of r.fastestFifties.filter((y) => y.runs === 50)) assert.equal(x.at, x.balls);
 });
+
+test('most runs conceded: biggest first, and the leader gave away the most of any bowler', () => {
+  const r = records(matches);
+  const careers = careerStats(matches);
+  const most = Math.max(...careers.map((c) => c.bowling.runs));
+  assert.equal(r.mostRunsConceded[0].count, most);
+  assert.ok(r.mostRunsConceded.every((x, i, xs) => i === 0 || xs[i - 1].count >= x.count));
+});

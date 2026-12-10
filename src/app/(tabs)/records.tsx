@@ -338,6 +338,7 @@ export default function Records() {
     },
     { key: 'eco', label: 'Best economy (6+ overs)', icon: 'lock-closed', items: r.bestEconomy.map((x) => ({ title: x.name, sub: x.sub, value: x.rate, display: x.rate.toFixed(2), unit: ' an over', avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: 'dots', label: 'Most dot balls', icon: 'ellipse-outline', items: r.mostDots.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
+    { key: 'rc', label: 'Most runs conceded', icon: 'cash-outline', items: r.mostRunsConceded.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: '4c', label: 'Most fours conceded', icon: 'arrow-forward-circle', items: r.mostFoursConceded.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: '6c', label: 'Most sixes conceded', icon: 'rocket', items: r.mostSixesConceded.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: 'ext', label: 'Most wides & no-balls', icon: 'warning', empty: 'Not a wide or no-ball yet.', items: r.mostExtras.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },

@@ -115,6 +115,7 @@ export function recordBookHtml(matches: Match[]): string {
     board('Best bowling', r.bestBowling.map((x) => ({ title: x.name, sub: `${x.overs} overs v ${x.vs} · ${day(x.date)}`, value: `${x.wickets}/${x.runs}` }))),
     board('Best economy (6+ overs)', r.bestEconomy.map((x) => ({ title: x.name, sub: x.sub, value: x.rate.toFixed(2) }))),
     board('Most dot balls', r.mostDots.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: String(x.count) }))),
+    board('Most runs conceded', r.mostRunsConceded.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: String(x.count) }))),
     board('Most fours conceded', r.mostFoursConceded.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: String(x.count) }))),
     board('Most sixes conceded', r.mostSixesConceded.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: String(x.count) }))),
     board('Most wides & no-balls', r.mostExtras.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: String(x.count) }))),

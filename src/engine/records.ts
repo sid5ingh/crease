@@ -260,6 +260,8 @@ export function records(matches: Match[]) {
       count: tally(c).dots,
       sub: `${Math.round((tally(c).dots * 100) / c.bowling.balls)}% of ${c.bowling.balls} balls`,
     })),
+    // Runs given away in all: off the bat, wides and no-balls (byes and leg-byes aren't the bowler's), with the economy.
+    mostRunsConceded: top(bowlers.filter((c) => c.bowling.runs), (c) => c.bowling.runs).map((c) => ({ name: c.name, key: c.key, team: c.team, count: c.bowling.runs, sub: `${oversOf(c)} · ${((c.bowling.runs * 6) / c.bowling.balls).toFixed(2)} an over` })),
     mostFoursConceded: top(bowlers.filter((c) => c.bowling.fours), (c) => c.bowling.fours).map((c) => ({ name: c.name, key: c.key, team: c.team, count: c.bowling.fours, sub: `${oversOf(c)} · ${played(c)}` })),
     mostSixesConceded: top(bowlers.filter((c) => c.bowling.sixes), (c) => c.bowling.sixes).map((c) => ({ name: c.name, key: c.key, team: c.team, count: c.bowling.sixes, sub: `${oversOf(c)} · ${played(c)}` })),
     mostExtras: top(bowlers.filter((c) => tally(c).wides + tally(c).noballs), (c) => tally(c).wides + tally(c).noballs).map((c) => ({
