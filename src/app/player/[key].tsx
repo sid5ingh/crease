@@ -15,7 +15,7 @@ import { MatchRatings } from '../../components/Ratings.tsx';
 import { BigHits } from '../../components/BigHits.tsx';
 import { playerRatings } from '../../engine/ratings.ts';
 import { BOWLER_WICKETS, matchState, oversText } from '../../engine/engine.ts';
-import { BALLS_TO_CALL, bigHits, hitFor, matchups, type Matchup } from '../../engine/records.ts';
+import { BALLS_TO_CALL, bigHits, hitFor, matchups, records, recordsHeld, type Matchup } from '../../engine/records.ts';
 import type { Match, WicketKind } from '../../engine/types.ts';
 import {
   battingAverage,
@@ -88,6 +88,18 @@ function milestones(history: MatchLine[]): Milestone[] {
   return out;
 }
 
+/** The next landmarks: the runs and wickets still to get to the next round number. */
+const RUN_MARKS = [50, 100, 250, 500, 750, 1000, 1500, 2000, 2500, 3000, 4000, 5000];
+const WICKET_MARKS = [5, 10, 25, 50, 75, 100, 150, 200];
+function nextUp(runs: number, wickets: number, batted: boolean, bowled: boolean): { left: number; what: string; mark: number }[] {
+  const out: { left: number; what: string; mark: number }[] = [];
+  const r = RUN_MARKS.find((n) => n > runs);
+  if (batted && r) out.push({ left: r - runs, what: 'runs', mark: r });
+  const w = WICKET_MARKS.find((n) => n > wickets);
+  if (bowled && w) out.push({ left: w - wickets, what: w - wickets === 1 ? 'wicket' : 'wickets', mark: w });
+  return out;
+}
+
 /** Ball-by-ball figures the career totals don't keep: how each ball faced was scored off, how they got out, how their wickets fell. */
 type Detail = {
   /** Balls faced by runs off the bat: dots, 1s, 2s, 3s, 4s, 6s. */
@@ -96,6 +108,8 @@ type Detail = {
   took: Map<WicketKind, number>;
   dots: number;
   bowled: number;
+  /** By the order they came in to bat (1 and 2 open): innings, runs and times out. */
+  positions: Map<number, { innings: number; runs: number; outs: number }>;
 };
 
 function detail(matches: Match[], key: string): Detail {
@@ -104,6 +118,7 @@ function detail(matches: Match[], key: string): Detail {
   const took = new Map<WicketKind, number>();
   let dots = 0;
   let bowled = 0;
+  const positions = new Map<number, { innings: number; runs: number; outs: number }>();
   const add = (m: Map<WicketKind, number>, k: WicketKind) => m.set(k, (m.get(k) ?? 0) + 1);
   for (const m of matches) {
     const ids = new Set<string>();
@@ -122,13 +137,18 @@ function detail(matches: Match[], key: string): Detail {
           if (d.total === 0 || b.extra === 'bye' || b.extra === 'legbye') dots += 1;
         }
       }
+      inn.batters.forEach((bt, i) => {
+        if (!ids.has(bt.id)) return;
+        const p = positions.get(i + 1) ?? { innings: 0, runs: 0, outs: 0 };
+        positions.set(i + 1, { innings: p.innings + 1, runs: p.runs + bt.runs, outs: p.outs + (bt.out ? 1 : 0) });
+      });
       for (const bt of inn.batters) {
         if (ids.has(bt.id) && bt.out) add(outs, bt.out.kind);
         if (bt.out?.bowler && ids.has(bt.out.bowler) && BOWLER_WICKETS.includes(bt.out.kind)) add(took, bt.out.kind);
       }
     }
   }
-  return { shots, outs, took, dots, bowled };
+  return { shots, outs, took, dots, bowled, positions };
 }
 
 const HOW: Record<WicketKind, string> = {
@@ -434,6 +454,7 @@ export default function PlayerProfile() {
   const markInk = tone?.ink ?? colors.cyan;
   // Their match ratings out of 10 and their form, as on the squad list.
   const rated = useMemo(() => playerRatings(matches, key), [matches, key]);
+  const held = useMemo(() => (key ? recordsHeld(records(seasonMatches), key) : []), [seasonMatches, key, squad]);
 
   // The admin can set a squad player's photo from here.
   const regular = c ? squad.find((p) => photoKey(p.name) === photoKey(c.name)) : undefined;
@@ -476,12 +497,19 @@ export default function PlayerProfile() {
   const hitBy = hitFor(duels, c.key);
   const bunnies = duels.filter((d) => d.bowlerKey === c.key && d.outs > 0).sort(byOuts).slice(0, 6);
   const firstName = c.name.split(' ')[0];
+  // Upcoming landmarks go by the whole career, whatever season is picked.
+  const career = whole ?? c;
+  const coming = nextUp(career.batting.runs, career.bowling.wickets, career.batting.innings > 0, career.bowling.balls > 0);
+  const nemesis = nemeses[0] && nemeses[0].outs >= 2 ? nemeses[0] : null;
+  const positions = [...more.positions.entries()].sort((a, b) => a[0] - b[0]);
   const role = c.batting.innings && c.bowling.balls ? (c.batting.runs >= 50 && c.bowling.wickets >= 3 ? 'All-rounder' : c.bowling.wickets * 12 > c.batting.runs ? 'Bowler' : 'Batter') : c.bowling.balls ? 'Bowler' : c.batting.innings ? 'Batter' : 'Fielder';
 
   // Every innings, oldest first, so a chart reads left to right like a season; the last ten are their form.
   const innings = c.history.filter((h) => h.bat).reverse();
-  const form = innings.slice(-10);
+  const form = innings.slice(-5);
   const formRuns = form.reduce((n, h) => n + h.bat!.runs, 0);
+  const formOuts = form.filter((h) => !h.bat!.notOut).length;
+  const formBalls = form.reduce((n, h) => n + h.bat!.balls, 0);
   // One hue, the side's, as Apple's charts keep a series to one colour: a fifty in full strength, every other innings a
   // lighter step of it, a duck in red (the one colour that means something went wrong).
   const runColour = (runs: number, duck: boolean) => (runs >= 50 ? mark : duck ? colors.danger : step(0.45));
@@ -589,9 +617,13 @@ export default function PlayerProfile() {
         <View style={[styles.card, { gap: space.md }]}>
           <View style={styles.cardHead}>
             <View>
-              <Text style={styles.cardBig}>
+              <Text style={styles.formBig}>
                 {formRuns}
                 <Text style={styles.cardUnit}> runs</Text>
+              </Text>
+              <Text style={styles.tileFoot}>
+                {formOuts ? `avg ${(formRuns / formOuts).toFixed(1)}` : 'not out yet'}
+                {formBalls ? ` · SR ${((formRuns * 100) / formBalls).toFixed(0)}` : ''}
               </Text>
             </View>
             {rated.form !== null && (
@@ -614,10 +646,40 @@ export default function PlayerProfile() {
         </Card>
       </>
     ),
-    marks: marks.length > 0 && (
+    held: held.length > 0 && (
       <>
-        <SectionLabel sub={String(marks.length)}>Milestones</SectionLabel>
+        <SectionLabel sub={year === null ? 'every season' : String(year)}>Records held</SectionLabel>
+        <View style={styles.badges}>
+          {held.map((h) => (
+            <PressableScale key={h.label} scaleTo={0.96} wrapStyle={{ width: '48.6%' }} onPress={() => router.push('/records')} accessibilityLabel={`Holds the record: ${h.label}, ${h.value}`} style={styles.badge}>
+              <View style={styles.badgeIcon}>
+                <Icon name="trophy" size={14} color={colors.gold} />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={styles.badgeValue} numberOfLines={1}>{h.value}</Text>
+                <Text style={styles.badgeLabel} numberOfLines={1}>{h.label}</Text>
+              </View>
+            </PressableScale>
+          ))}
+        </View>
+      </>
+    ),
+    marks: (marks.length > 0 || coming.length > 0) && (
+      <>
+        <SectionLabel sub={coming.length ? 'and next up' : String(marks.length)}>Milestones</SectionLabel>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={[styles.plaques, wide && { paddingHorizontal: 0 }]} style={wide ? undefined : styles.bleed}>
+          {coming.map((n) => (
+            <View key={n.what} style={[styles.plaque, styles.plaqueNext]} accessibilityLabel={`${n.left} ${n.what} to ${n.mark}`}>
+              <Icon name="flag-outline" size={18} color={markInk} />
+              <Text style={styles.plaqueBig}>{n.left}</Text>
+              <Text style={styles.plaqueSmall} numberOfLines={1}>
+                {n.what} to {n.mark}
+              </Text>
+              <Text style={styles.plaqueFoot} numberOfLines={1}>
+                Next up
+              </Text>
+            </View>
+          ))}
           {[...marks].reverse().map((m) => (
             <PressableScale
               key={`${m.title}-${m.line.matchId}`}
@@ -644,8 +706,27 @@ export default function PlayerProfile() {
         <>
           <SectionLabel>Rivalries</SectionLabel>
           <View style={[styles.card, { gap: space.lg, paddingHorizontal: 0 }]}>
+            {nemesis && (
+              <PressableScale
+                scaleTo={0.98}
+                onPress={() => router.push({ pathname: '/rivalry', params: { bat: nemesis.batterKey, bowl: nemesis.bowlerKey } })}
+                accessibilityLabel={`Nemesis: ${nemesis.bowler}, out ${nemesis.outs} times`}
+                style={styles.nemesis}
+              >
+                <PlayerAvatar name={nemesis.bowler} size={48} />
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.nemesisKicker}>NEMESIS</Text>
+                  <Text style={styles.nemesisName} numberOfLines={1}>{nemesis.bowler}</Text>
+                  <Text style={styles.tileFoot}>{nemesis.runs} off {nemesis.balls} balls</Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <Text style={styles.nemesisBig}>{nemesis.outs}</Text>
+                  <Text style={styles.miniLabel}>times out</Text>
+                </View>
+              </PressableScale>
+            )}
             {[
-              { title: `Gets ${firstName} out`, list: nemeses, who: (d: Matchup) => d.bowler, icon: 'warning' as const, col: colors.danger },
+              { title: nemesis ? 'Also gets them out' : `Gets ${firstName} out`, list: nemesis ? nemeses.slice(1) : nemeses, who: (d: Matchup) => d.bowler, icon: 'warning' as const, col: colors.danger },
               { title: `${firstName} gets out`, list: bunnies, who: (d: Matchup) => d.batter, icon: 'flame' as const, col: markInk },
             ]
               .filter((g) => g.list.length > 0)
@@ -752,6 +833,34 @@ export default function PlayerProfile() {
         <SectionLabel sub={`${c.batting.innings - c.batting.notOuts} outs${c.batting.notOuts ? ` · ${c.batting.notOuts} not out` : ''}`}>Dismissals</SectionLabel>
         <View style={styles.card}>
           <Breakdown rows={outs.map(([k, n], i) => ({ label: HOW[k], value: n, color: i === 0 ? mark : step(0.4) }))} />
+        </View>
+      </>
+    ),
+    positions: positions.length > 1 && (
+      <>
+        <SectionLabel sub="where they bat">Batting position</SectionLabel>
+        <View style={[styles.card, { paddingVertical: space.sm }]}>
+          {positions.map(([n, p], i) => (
+            <View key={n}>
+              {i > 0 && <View style={styles.hairRow} />}
+              <View style={styles.posRow} accessibilityLabel={`Number ${n}: ${p.runs} runs in ${p.innings} innings`}>
+                <View style={[styles.posDisc, n <= 2 && { backgroundColor: mark }]}>
+                  <Text style={[styles.posNum, n <= 2 && { color: '#FFFFFF' }]}>{n}</Text>
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={styles.posTitle}>{n <= 2 ? 'Opening' : n <= 4 ? 'Top order' : n <= 7 ? 'Middle order' : 'Lower order'}</Text>
+                  <Text style={styles.tileFoot}>
+                    {p.innings} {p.innings === 1 ? 'innings' : 'innings'}
+                    {p.outs ? ` · avg ${(p.runs / p.outs).toFixed(1)}` : ''}
+                  </Text>
+                </View>
+                <Text style={styles.posRuns}>
+                  {p.runs}
+                  <Text style={styles.cardUnit}> runs</Text>
+                </Text>
+              </View>
+            </View>
+          ))}
         </View>
       </>
     ),
@@ -937,12 +1046,12 @@ export default function PlayerProfile() {
   const content =
     tab === 'overview'
       ? wide
-        ? two([sections.glance, sections.form, sections.ratings], [sections.marks, sections.rivals, sections.fielding])
-        : pane([sections.glance, sections.form, sections.ratings, sections.marks, sections.rivals, sections.fielding])
+        ? two([sections.glance, sections.held, sections.form, sections.ratings], [sections.marks, sections.rivals, sections.fielding])
+        : pane([sections.glance, sections.held, sections.form, sections.ratings, sections.marks, sections.rivals, sections.fielding])
       : tab === 'batting'
         ? wide
-          ? two([sections.batHero, sections.inningsChart, sections.dismissals], [sections.shots, sections.batRuns, sections.bigHits])
-          : pane([sections.batHero, sections.inningsChart, sections.shots, sections.batRuns, sections.dismissals, sections.bigHits])
+          ? two([sections.batHero, sections.inningsChart, sections.dismissals], [sections.shots, sections.batRuns, sections.positions, sections.bigHits])
+          : pane([sections.batHero, sections.inningsChart, sections.shots, sections.batRuns, sections.dismissals, sections.positions, sections.bigHits])
         : tab === 'bowling'
           ? wide
             ? two([sections.bowlHero, sections.spells, sections.hitFor], [sections.took, sections.bowlRuns])
@@ -1161,6 +1270,23 @@ const styles = StyleSheet.create({
   // Milestones: gold plaques in a row.
   bleed: { marginHorizontal: -space.lg },
   plaques: { gap: space.sm, paddingHorizontal: space.lg },
+  plaqueNext: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.borderHi, backgroundColor: 'transparent' },
+  formBig: { color: colors.text, fontSize: 52, lineHeight: 58, ...font.heavy, letterSpacing: -2, ...type.num },
+  badges: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
+  badge: { flexDirection: 'row', alignItems: 'center', gap: space.sm, backgroundColor: colors.surface, borderRadius: 18, paddingVertical: 12, paddingHorizontal: 12, borderWidth: 1, borderColor: 'rgba(201,164,92,0.35)' },
+  badgeIcon: { width: 30, height: 30, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(201,164,92,0.16)' },
+  badgeValue: { color: colors.text, fontSize: 17, lineHeight: 21, ...font.heavy, ...type.num },
+  badgeLabel: { color: colors.muted, fontSize: 12, ...font.semibold },
+  nemesis: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg },
+  nemesisKicker: { color: colors.danger, fontSize: 11, letterSpacing: 1.2, ...font.heavy },
+  nemesisName: { color: colors.text, fontSize: 18, ...font.heavy },
+  nemesisBig: { color: colors.danger, fontSize: 40, lineHeight: 44, ...font.heavy, letterSpacing: -1.5, ...type.num },
+  hairRow: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 56 },
+  posRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.sm },
+  posDisc: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceHi },
+  posNum: { color: colors.text, fontSize: 17, ...font.heavy, ...type.num },
+  posTitle: { color: colors.text, fontSize: 15, ...font.bold },
+  posRuns: { color: colors.text, fontSize: 24, ...font.heavy, letterSpacing: -0.6, ...type.num },
   plaque: { width: 128, borderRadius: 24, padding: space.lg, backgroundColor: colors.surface, gap: 2 },
   plaqueBig: { color: colors.text, fontSize: 34, lineHeight: 40, ...font.heavy, letterSpacing: -1.2, ...type.num, marginTop: space.sm },
   plaqueSmall: { color: colors.text, fontSize: 13, ...font.semibold },

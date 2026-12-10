@@ -198,7 +198,10 @@ function Boards({ children }: { children: ReactNode[] }) {
  * The season on the flood: the total runs as the one giant number with the scoring rate under it, then wickets, sixes
  * and fours on glass, then fifties and ducks as pills.
  */
-function Season({ s, year, wide }: { s: ReturnType<typeof records>['summary']; year: number | null; wide?: boolean }) {
+function Season({ s, year, wide, prev }: { s: ReturnType<typeof records>['summary']; year: number | null; wide?: boolean; prev?: ReturnType<typeof records>['summary'] | null }) {
+  // Against the season before: runs a match (seasons differ in length, so totals alone mislead), then the totals.
+  const perOf = (x: ReturnType<typeof records>['summary']) => (x.matches ? x.runs / x.matches : 0);
+  const delta = (n: number, unit: string) => `${n > 0 ? '+' : n < 0 ? '−' : '±'}${Math.abs(Math.round(n))} ${unit}`;
   const overs = s.balls / 6;
   const rate = overs > 0 ? s.runs / overs : 0;
   const perMatch = s.matches > 0 ? Math.round(s.runs / s.matches) : 0;
@@ -220,6 +223,11 @@ function Season({ s, year, wide }: { s: ReturnType<typeof records>['summary']; y
         <Text style={styles.seasonLine}>
           runs · {rate.toFixed(2)} an over · {perMatch} a match
         </Text>
+        {prev && year !== null && prev.matches > 0 && (
+          <Text style={styles.seasonVs} accessibilityLabel={`Against ${year - 1}`}>
+            vs {year - 1}: {delta(perOf(s) - perOf(prev), 'runs a match')} · {delta(s.sixes - prev.sixes, 'sixes')} · {delta(s.wickets - prev.wickets, 'wickets')}
+          </Text>
+        )}
       </View>
       <HeroCard style={styles.seasonGlass}>
         <StatRow
@@ -257,6 +265,7 @@ export default function Records() {
   // A season's record book: only its matches count, for every record below.
   const matches = useMemo(() => inYear(everyMatch, year), [everyMatch, year]);
   const r = useMemo(() => records(matches), [matches, squad]);
+  const prevSeason = useMemo(() => (year !== null && years.includes(year - 1) ? records(inYear(everyMatch, year - 1)).summary : null), [everyMatch, year, years, squad]);
   const teams = useMemo(() => teamNames(matches), [matches]);
   const [tab, setTab] = useState<Tab>('bat');
   const [a, setA] = useState<string | null>(null);
@@ -323,6 +332,11 @@ export default function Records() {
       icon: 'timer',
       items: r.fastestFifties.map((x) => ({ title: x.name, sub: `went on to ${x.runs}${x.notOut ? '*' : ''} off ${x.balls} v ${x.vs} · ${day(x.date)}`, value: -x.at, display: String(x.at), unit: ' balls', avatar: x.name, onPress: openPlayer(x.key) })),
     },
+    { key: 's50', label: 'Slowest 50', icon: 'time-outline', items: r.slowestFifties.map((x) => ({ title: x.name, sub: `went on to ${x.runs}${x.notOut ? '*' : ''} off ${x.balls} v ${x.vs} · ${day(x.date)}`, value: x.at, display: String(x.at), unit: ' balls', avatar: x.name, onPress: openPlayer(x.key) })) },
+    { key: '50s', label: 'Most fifties', icon: 'ribbon', empty: 'No fifties yet.', items: r.mostFifties.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
+    { key: 'lost', label: 'Highest score in a losing cause', icon: 'flag-outline', items: r.losingCause.map((x) => ({ title: x.name, sub: `${plural(x.balls, 'ball')} v ${x.vs} · ${day(x.date)}`, value: x.runs, display: `${x.runs}${x.notOut ? '*' : ''}`, avatar: x.name, onPress: openPlayer(x.key) })) },
+    { key: 'over', label: 'Most runs in an over', icon: 'flash-outline', items: r.mostInOver.map((x) => ({ title: x.name, sub: `over ${x.over} off ${x.bowler} v ${x.vs} · ${day(x.date)}`, value: x.runs, display: String(x.runs), avatar: x.name, onPress: openPlayer(x.key) })) },
+    { key: 'no', label: 'Most not-outs', icon: 'shield-checkmark', items: r.mostNotOuts.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: 'part', label: 'Biggest partnerships', icon: 'people', items: r.partnerships.map((x) => ({ title: x.names, sub: `${plural(x.balls, 'ball')} · ${x.team} v ${x.vs} · ${day(x.date)}`, value: x.runs, display: String(x.runs), onPress: openMatch(x.matchId) })) },
     { key: '6s', label: 'Most sixes', icon: 'rocket', items: r.mostSixes.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: '4s', label: 'Most fours', icon: 'arrow-forward-circle', items: r.mostFours.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
@@ -337,11 +351,17 @@ export default function Records() {
       items: r.bestBowling.map((x) => ({ title: x.name, sub: `${x.overs} overs v ${x.vs} · ${day(x.date)}`, value: x.wickets * 100 - x.runs, display: `${x.wickets}/${x.runs}`, avatar: x.name, onPress: openPlayer(x.key) })),
     },
     { key: 'eco', label: 'Best economy (6+ overs)', icon: 'lock-closed', items: r.bestEconomy.map((x) => ({ title: x.name, sub: x.sub, value: x.rate, display: x.rate.toFixed(2), unit: ' an over', avatar: x.name, onPress: openPlayer(x.key) })) },
+    { key: 'mdn', label: 'Most maidens', icon: 'disc-outline', empty: 'Not a maiden yet.', items: r.mostMaidens.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
+    { key: 'ten', label: 'Fastest to 10 wickets', icon: 'timer', empty: 'No one has 10 wickets yet.', items: r.fastestToTen.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: -x.count, display: String(x.count), unit: x.count === 1 ? ' match' : ' matches', avatar: x.name, onPress: openPlayer(x.key) })) },
+    { key: 'bbl', label: 'Best bowling in a losing cause', icon: 'flag-outline', items: r.bestInLoss.map((x) => ({ title: x.name, sub: `${x.overs} overs v ${x.vs} · ${day(x.date)}`, value: x.wickets * 100 - x.runs, display: `${x.wickets}/${x.runs}`, avatar: x.name, onPress: openPlayer(x.key) })) },
+    { key: 'hat', label: 'Hat-tricks & two in two', icon: 'sparkles', empty: 'No two wickets in two balls yet.', items: r.hatTricks.map((x) => ({ title: x.name, sub: `${x.inARow >= 3 ? 'Hat-trick' : 'Two in two'} · over ${x.over} v ${x.vs} · ${day(x.date)}`, value: x.inARow, display: String(x.inARow), unit: ' in a row', avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: 'dots', label: 'Most dot balls', icon: 'ellipse-outline', items: r.mostDots.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: 'rc', label: 'Most runs conceded', icon: 'cash-outline', items: r.mostRunsConceded.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: '4c', label: 'Most fours conceded', icon: 'arrow-forward-circle', items: r.mostFoursConceded.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: '6c', label: 'Most sixes conceded', icon: 'rocket', items: r.mostSixesConceded.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: 'ext', label: 'Most wides & no-balls', icon: 'warning', empty: 'Not a wide or no-ball yet.', items: r.mostExtras.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
+    { key: 'ctm', label: 'Most catches in a match', icon: 'hand-left-outline', empty: 'No catches yet.', items: r.mostCatchesInMatch.map((x) => ({ title: x.name, sub: `v ${x.vs} · ${day(x.date)}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
+    { key: 'ro', label: 'Most run-outs', icon: 'walk', empty: 'No run-outs yet.', items: r.mostRunOuts.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: 'field', label: 'Most catches, run-outs & stumpings', icon: 'hand-left', items: r.mostDismissals.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
   ];
   const teamDefs: Def[] = [
@@ -349,6 +369,11 @@ export default function Records() {
     { key: 'ww', label: 'Biggest wins by wickets', icon: 'trophy-outline', items: r.biggestWinsByWickets.map((x) => ({ title: x.winner, sub: `beat ${x.loser} · ${day(x.date)}`, value: x.margin, display: String(x.margin), unit: ' wkts', onPress: openMatch(x.matchId) })) },
     { key: 'ht', label: 'Highest totals', icon: 'stats-chart', items: r.highestTotals.map((x) => ({ title: x.team, sub: `${x.overs} overs v ${x.vs} · ${day(x.date)}`, value: x.runs, display: `${x.runs}/${x.wickets}`, onPress: openMatch(x.matchId) })) },
     { key: 'lt', label: 'Lowest totals', icon: 'thermometer-outline', items: r.lowestTotals.map((x) => ({ title: x.team, sub: `${x.overs} overs v ${x.vs} · ${day(x.date)}`, value: x.runs, display: `${x.runs}/${x.wickets}`, onPress: openMatch(x.matchId) })) },
+    { key: 'chase', label: 'Biggest chases', icon: 'trending-up', empty: 'No chase won yet.', items: r.biggestChases.map((x) => ({ title: x.team, sub: `${x.overs} overs v ${x.vs} · ${day(x.date)}`, value: x.runs, display: `${x.runs}/${x.wickets}`, onPress: openMatch(x.matchId) })) },
+    { key: 'def', label: 'Lowest total defended', icon: 'shield', empty: 'No total defended yet.', items: r.lowestDefended.map((x) => ({ title: x.team, sub: `${x.overs} overs v ${x.vs} · ${day(x.date)}`, value: -x.runs, display: `${x.runs}/${x.wickets}`, onPress: openMatch(x.matchId) })) },
+    { key: 'six', label: 'Most sixes in an innings', icon: 'rocket', items: r.mostSixesInnings.map((x) => ({ title: x.team, sub: `${x.sub} v ${x.vs} · ${day(x.date)}`, value: x.count, display: String(x.count), onPress: openMatch(x.matchId) })) },
+    { key: 'pp', label: 'Best powerplay (first 3 overs)', icon: 'flash', items: r.bestPowerplays.map((x) => ({ title: x.team, sub: `${x.sub} v ${x.vs} · ${day(x.date)}`, value: x.count, display: String(x.count), onPress: openMatch(x.matchId) })) },
+    { key: 'run', label: 'Longest winning streak', icon: 'trophy', empty: 'No wins yet.', items: r.winStreaks.map((x) => ({ title: x.team, sub: x.sub, value: x.count, display: String(x.count), unit: x.count === 1 ? ' win' : ' wins' })) },
     {
       key: 'duck',
       label: 'Hall of shame: most ducks',
@@ -389,7 +414,7 @@ export default function Records() {
         </PressableScale>
       </View>
       <BigTitle onTint title="Record book" sub={standing} />
-      <Season s={r.summary} year={year} wide={wide} />
+      <Season s={r.summary} year={year} wide={wide} prev={prevSeason} />
     </View>
   );
 
@@ -633,6 +658,7 @@ export default function Records() {
 }
 
 const styles = StyleSheet.create({
+  seasonVs: { color: '#FFFFFF', fontSize: 14, ...font.bold, marginTop: 6, opacity: 0.92 },
   head: { gap: space.xl },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   pills: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },

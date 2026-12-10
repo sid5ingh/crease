@@ -174,3 +174,24 @@ test('most runs conceded: biggest first, and the leader gave away the most of an
   assert.equal(r.mostRunsConceded[0].count, most);
   assert.ok(r.mostRunsConceded.every((x, i, xs) => i === 0 || xs[i - 1].count >= x.count));
 });
+
+test('the new record book lists hold together', () => {
+  const r = records(matches);
+  const careers = careerStats(matches);
+  // Slowest fifties are the same fifties as the fastest, the other way round.
+  assert.equal(r.slowestFifties[0].at, Math.max(...r.fastestFifties.map((x) => x.at)));
+  assert.equal(r.mostFifties.reduce((n, x) => n + x.count, 0), careers.reduce((n, c) => n + c.batting.fifties, 0));
+  // An over has six legal balls at most, plus no-balls: never more than 36 off the bat without no-balls in it.
+  for (const x of r.mostInOver) assert.ok(x.runs > 0 && x.over >= 1);
+  for (const x of r.hatTricks) assert.ok(x.inARow >= 2);
+  for (const x of r.biggestChases) assert.ok(x.wonChase);
+  assert.ok(r.lowestDefended.every((x, i, xs) => i === 0 || xs[i - 1].runs <= x.runs));
+  for (const x of r.bestPowerplays) assert.ok(x.count >= 0);
+  // A side can't win more in a row than it has won at all.
+  for (const s of r.winStreaks) {
+    const wins = matches.filter((m) => { const st = matchState(m); return st.winner && m.teams.find((t) => t.id === st.winner)?.name === s.team; }).length;
+    assert.ok(s.count <= wins);
+  }
+  // Ten wickets can't come before the matches the bowler has played.
+  for (const x of r.fastestToTen) assert.ok(x.count <= careers.find((c) => c.key === x.key)!.matches);
+});

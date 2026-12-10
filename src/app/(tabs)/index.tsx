@@ -13,6 +13,7 @@ import { BigTitle, Button, Chip, FadeIn, IconButton, MetaPill, PressableScale, S
 import { sampleSeason } from '../../demo/sampleSeason.ts';
 import { matchState, oversText } from '../../engine/engine.ts';
 import { allSeries, careerStats, type SeriesState } from '../../engine/stats.ts';
+import { onThisDay, streakAlerts } from '../../engine/moments.ts';
 import type { Match } from '../../engine/types.ts';
 import { useMatches } from '../../store/matches.tsx';
 import { useMatchFiles } from '../../store/useMatchFiles.ts';
@@ -55,6 +56,60 @@ function HeroFrame({ panel, tint, children }: { panel: boolean; tint: [string, s
       <Motif kind="seam" opacity={0.06} />
       {children}
     </LinearGradient>
+  );
+}
+
+/**
+ * What people will talk about: who's on a run right now, and a match from this week in an earlier year. Nothing shows
+ * when there's nothing to say, so it never becomes a box of filler.
+ */
+function TalkingPoints({ matches }: { matches: Match[] }) {
+  const streaks = useMemo(() => streakAlerts(matches), [matches]);
+  const past = useMemo(() => onThisDay(matches, new Date())[0] ?? null, [matches]);
+  if (!streaks.length && !past) return null;
+  return (
+    <View style={styles.talk}>
+      {streaks.map((x, i) => (
+        <View key={x.text}>
+          {i > 0 && <View style={styles.talkHair} />}
+          <PressableScale
+            scaleTo={0.98}
+            disabled={!x.key}
+            onPress={() => x.key && router.push({ pathname: '/player/[key]', params: { key: x.key } })}
+            accessibilityLabel={x.text}
+            style={styles.talkRow}
+          >
+            {x.icon === 'trophy' ? <TeamCrest name={x.team} size={36} /> : <PlayerAvatar name={x.name} size={36} />}
+            <Text style={styles.talkText} numberOfLines={2}>
+              {x.text}
+            </Text>
+            <View style={styles.talkCount}>
+              <Icon name={x.icon} size={12} color={colors.gold} />
+              <Text style={styles.talkCountText}>{x.count}</Text>
+            </View>
+          </PressableScale>
+        </View>
+      ))}
+      {past && (
+        <>
+          {streaks.length > 0 && <View style={styles.talkHair} />}
+          <PressableScale scaleTo={0.98} onPress={() => router.push({ pathname: '/match/[id]/scorecard', params: { id: past.match.id } })} accessibilityLabel={`On this day ${past.yearsAgo} year${past.yearsAgo === 1 ? '' : 's'} ago: ${past.result}`} style={styles.talkRow}>
+            <View style={styles.talkDay}>
+              <Icon name="calendar-outline" size={16} color={colors.gold} />
+            </View>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.talkKicker}>
+                {past.exact ? 'ON THIS DAY' : 'THIS WEEK'} · {past.yearsAgo === 1 ? 'A YEAR AGO' : `${past.yearsAgo} YEARS AGO`}
+              </Text>
+              <Text style={styles.talkText} numberOfLines={2}>
+                {past.result}
+              </Text>
+            </View>
+            <Icon name="chevron-forward" size={16} color={colors.faint} />
+          </PressableScale>
+        </>
+      )}
+    </View>
   );
 }
 
@@ -839,6 +894,7 @@ export default function Home() {
             <Season matches={done} />
           </FadeIn>
         )}
+        {ready && done.length > 1 && <TalkingPoints matches={done} />}
       </>
     ),
     dev: (
@@ -930,6 +986,14 @@ export default function Home() {
 }
 
 const styles = StyleSheet.create({
+  talk: { marginTop: space.md, backgroundColor: colors.surface, borderRadius: 22, paddingHorizontal: space.lg, paddingVertical: space.xs },
+  talkRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
+  talkHair: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 48 },
+  talkText: { flex: 1, color: colors.text, fontSize: 15, lineHeight: 20, ...font.semibold },
+  talkKicker: { color: colors.gold, fontSize: 11, letterSpacing: 1, ...font.heavy, marginBottom: 2 },
+  talkCount: { flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, height: 28, borderRadius: 14, backgroundColor: 'rgba(201,164,92,0.14)' },
+  talkCountText: { color: colors.text, fontSize: 15, ...font.heavy, ...type.num },
+  talkDay: { width: 36, height: 36, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(201,164,92,0.14)' },
   content: { padding: space.lg, paddingBottom: 132 },
   head: { gap: space.xl, marginBottom: space.xl },
   topBar: { flexDirection: 'row', alignItems: 'center', gap: space.sm },

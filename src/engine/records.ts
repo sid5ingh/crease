@@ -1,4 +1,4 @@
-import { ballView, matchState, oversText, type BallView, type InningsState } from './engine.ts';
+import { ballView, BOWLER_WICKETS, matchState, oversText, type BallView, type InningsState } from './engine.ts';
 import { battingAverage, careerStats, COMMON_TEAM, displayName, keyFor, playerOfTheMatch } from './stats.ts';
 import type { Match, Team, WicketKind } from './types.ts';
 
@@ -14,6 +14,12 @@ export type TotalRecord = Where & { team: string; runs: number; wickets: number;
 export type CountRecord = { name: string; key: string; team: string; count: number; /** A line of context, e.g. "in 7 matches". */ sub?: string };
 export type OverRecord = Where & { bowler: string; key: string; team: string; batting: string; runs: number; over: number; balls: BallView[] };
 export type WinRecord = Where & { winner: string; loser: string; margin: number; by: 'runs' | 'wickets'; result: string };
+/** A batter's runs off the bat in one over. */
+export type OverHitRecord = Where & { name: string; key: string; team: string; runs: number; over: number; bowler: string };
+/** A side's number from one innings or match (sixes, a powerplay), or a run of results. */
+export type TeamCountRecord = Where & { team: string; count: number; sub: string };
+/** A bowler's wickets in consecutive balls of theirs: a hat-trick (3) or two in two (2). */
+export type HatTrickRecord = Where & { name: string; key: string; team: string; inARow: number; over: string };
 export type SeasonSummary = { matches: number; runs: number; wickets: number; fours: number; sixes: number; balls: number; fifties: number; ducks: number };
 export type Matchup = {
   /** `batterKey>bowlerKey`: the batter facing the bowler (the other way round is a different rivalry). */
@@ -94,7 +100,17 @@ function sideOf(match: Match, id: string): { team: Team; key: string; label: str
 function innings(matches: Match[]) {
   return matches.flatMap((m) => {
     const st = matchState(m);
-    return st.innings.slice(0, 2).map((s, i) => ({ m, s, done: s.status === 'done', started: m.innings[i].events.length > 0, wonChase: i === 1 && st.winner === s.battingTeam.id }));
+    return st.innings.slice(0, 2).map((s, i) => ({
+      m,
+      s,
+      index: i,
+      done: s.status === 'done',
+      started: m.innings[i].events.length > 0,
+      wonChase: i === 1 && st.winner === s.battingTeam.id,
+      /** The batting side won the match, or lost it (neither for a tie, a draw or a match still going). */
+      won: Boolean(st.winner) && st.winner === s.battingTeam.id,
+      lost: Boolean(st.winner) && st.winner !== s.battingTeam.id,
+    }));
   });
 }
 
@@ -218,6 +234,123 @@ export function records(matches: Match[]) {
   const oversOf = (c: (typeof careers)[number]) => `${oversText(c.bowling.balls)} overs`;
   const outs = (c: (typeof careers)[number]) => c.batting.innings - c.batting.notOuts;
 
+
+  // Innings and spells in a lost cause: the batter's side lost; the bowler's side lost (so the batting side won).
+  const scoreOf = (m: Match, s: InningsState, b: InningsState['batters'][number]): ScoreRecord | null => {
+    const side = sideOf(m, b.id);
+    return side ? { ...where(m, s), name: nameOf(m, b.id), key: side.key, team: side.label, runs: b.runs, balls: b.balls, notOut: !b.out } : null;
+  };
+  const lostScores = all.filter((x) => x.lost).flatMap(({ m, s }) => s.batters.flatMap((b) => scoreOf(m, s, b) ?? []));
+  const lostSpells: BowlingRecord[] = all
+    .filter((x) => x.won)
+    .flatMap(({ m, s }) =>
+      s.bowlers
+        .filter((b) => b.balls)
+        .flatMap((b) => {
+          const side = sideOf(m, b.id);
+          return side ? [{ vs: s.battingTeam.name, date: m.createdAt, matchId: m.id, name: nameOf(m, b.id), key: side.key, team: side.label, wickets: b.wickets, runs: b.runs, overs: oversText(b.balls) }] : [];
+        }),
+    );
+
+  // Runs off the bat by one batter in one over, and who bowled it.
+  const overHits: OverHitRecord[] = all.flatMap(({ m, s }) => {
+    const by = new Map<string, { runs: number; over: number; bowler: string | null }>();
+    for (const d of s.log) {
+      if (!d.striker || (d.ball.extra && d.ball.extra !== 'noball')) continue;
+      const over = Number(d.over.split('.')[0]);
+      const k = `${d.striker}|${over}`;
+      const t = by.get(k) ?? { runs: 0, over, bowler: d.bowler };
+      t.runs += d.ball.runs;
+      by.set(k, t);
+    }
+    return [...by.entries()].flatMap(([k, t]) => {
+      const id = k.split('|')[0]!;
+      const side = sideOf(m, id);
+      return side && t.runs ? [{ ...where(m, s), name: nameOf(m, id), key: side.key, team: side.label, runs: t.runs, over: t.over + 1, bowler: nameOf(m, t.bowler) }] : [];
+    });
+  });
+
+  // Wickets in consecutive balls of one bowler's, across overs; wides and no-balls don't break the run.
+  const hatTricks: HatTrickRecord[] = all.flatMap(({ m, s }) => {
+    const run = new Map<string, number>();
+    const out: HatTrickRecord[] = [];
+    for (const d of s.log) {
+      if (!d.bowler || d.ball.extra === 'wide' || d.ball.extra === 'noball') continue;
+      const w = d.ball.wicket && BOWLER_WICKETS.includes(d.ball.wicket.kind);
+      const n = w ? (run.get(d.bowler) ?? 0) + 1 : 0;
+      run.set(d.bowler, n);
+      if (n < 2) continue;
+      const side = sideOf(m, d.bowler);
+      if (!side) continue;
+      const rec = { vs: s.battingTeam.name, date: m.createdAt, matchId: m.id, name: nameOf(m, d.bowler), key: side.key, team: side.label, inARow: n, over: d.over };
+      // The run grows in place: two in two becomes the hat-trick, not a second record.
+      const prev = out.findIndex((x) => x.key === rec.key && x.inARow === n - 1 && x.matchId === rec.matchId);
+      if (prev >= 0) out[prev] = rec;
+      else out.push(rec);
+    }
+    return out;
+  });
+
+  // Catches in one match, by fielder.
+  const matchCatches: (CountRecord & Where)[] = matches.flatMap((m) => {
+    const st = matchState(m);
+    const by = new Map<string, number>();
+    for (const s of st.innings.slice(0, 2)) for (const b of s.batters) if (b.out?.kind === 'caught' && b.out.fielder) by.set(b.out.fielder, (by.get(b.out.fielder) ?? 0) + 1);
+    return [...by.entries()].flatMap(([id, n]) => {
+      const side = sideOf(m, id);
+      const opp = m.teams.find((t) => t !== side?.team);
+      return side ? [{ name: nameOf(m, id), key: side.key, team: side.label, count: n, vs: opp?.name ?? '', date: m.createdAt, matchId: m.id }] : [];
+    });
+  });
+
+  // The first ten wickets: fewest matches, then fewest balls.
+  const toTen = careers.flatMap((c) => {
+    let wk = 0;
+    let balls = 0;
+    let n = 0;
+    for (const line of [...c.history].reverse()) {
+      n += 1;
+      wk += line.bowl?.wickets ?? 0;
+      balls += line.bowl?.balls ?? 0;
+      if (wk >= 10) return [{ name: c.name, key: c.key, team: c.team, count: n, balls }];
+    }
+    return [];
+  });
+
+  // The sides' innings: sixes, the first three overs, defended totals and chases.
+  const teamSixes: TeamCountRecord[] = all.map(({ m, s }) => ({ ...where(m, s), team: s.battingTeam.name, count: s.batters.reduce((n, b) => n + b.sixes, 0), sub: `${s.runs}/${s.wickets}` }));
+  const powerplays: TeamCountRecord[] = all
+    .filter((x) => x.s.overTotals.length >= 3 && x.s.legalBalls >= 18)
+    .map(({ m, s }) => {
+      const first = s.overTotals.slice(0, 3);
+      const wk = first.reduce((n, o) => n + o.wickets, 0);
+      return { ...where(m, s), team: s.battingTeam.name, count: first.reduce((n, o) => n + o.runs, 0), sub: `${wk} down` };
+    });
+  const defended: TotalRecord[] = all
+    .filter((x) => x.index === 0 && x.won && x.done)
+    .map(({ m, s }) => ({ ...where(m, s), team: s.battingTeam.name, runs: s.runs, wickets: s.wickets, overs: oversText(s.legalBalls), wonChase: false }));
+
+  // Each side's longest run of wins, oldest match first; a tie or a loss ends it.
+  const streaks = new Map<string, { best: number; now: number; from: number; to: number; bestFrom: number; bestTo: number }>();
+  for (const m of [...matches].sort((a, b) => a.createdAt - b.createdAt)) {
+    const st = matchState(m);
+    if (!st.result) continue;
+    for (const t of m.teams) {
+      const k = t.name.trim();
+      const r = streaks.get(k) ?? { best: 0, now: 0, from: 0, to: 0, bestFrom: 0, bestTo: 0 };
+      if (st.winner === t.id) {
+        if (r.now === 0) r.from = m.createdAt;
+        r.now += 1;
+        r.to = m.createdAt;
+        if (r.now > r.best) [r.best, r.bestFrom, r.bestTo] = [r.now, r.from, r.to];
+      } else r.now = 0;
+      streaks.set(k, r);
+    }
+  }
+  const winStreaks: TeamCountRecord[] = [...streaks.entries()]
+    .filter(([, r]) => r.best > 0)
+    .map(([team, r]) => ({ team, count: r.best, vs: '', date: r.bestTo, matchId: '', sub: r.now === r.best ? 'and counting' : `${new Date(r.bestFrom).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })} to ${new Date(r.bestTo).toLocaleDateString(undefined, { day: 'numeric', month: 'short' })}` }));
+
   return {
     summary,
     mostRuns: top(careers.filter((c) => c.batting.runs), (c) => c.batting.runs).map((c) => ({ name: c.name, key: c.key, team: c.team, count: c.batting.runs, sub: `${played(c)} · best ${c.batting.highest}${c.batting.highestNotOut ? '*' : ''}` })),
@@ -237,6 +370,22 @@ export function records(matches: Match[]) {
     ),
     // Fewest balls first; a tie goes to the bigger innings.
     fastestFifties: top(fifties, (x) => -x.at * 1000 + x.runs),
+    slowestFifties: top(fifties, (x) => x.at * 1000 - x.runs),
+    mostFifties: top(careers.filter((c) => c.batting.fifties), (c) => c.batting.fifties).map((c) => ({ name: c.name, key: c.key, team: c.team, count: c.batting.fifties, sub: `${played(c)} · best ${c.batting.highest}${c.batting.highestNotOut ? '*' : ''}` })),
+    mostNotOuts: top(careers.filter((c) => c.batting.notOuts), (c) => c.batting.notOuts).map((c) => ({ name: c.name, key: c.key, team: c.team, count: c.batting.notOuts, sub: `in ${c.batting.innings} innings` })),
+    losingCause: top(lostScores, (x) => x.runs * 1000 - x.balls),
+    mostInOver: top(overHits, (x) => x.runs),
+    mostMaidens: top(bowlers.filter((c) => c.bowling.maidens), (c) => c.bowling.maidens).map((c) => ({ name: c.name, key: c.key, team: c.team, count: c.bowling.maidens, sub: `${oversOf(c)} · ${played(c)}` })),
+    fastestToTen: top(toTen, (x) => -x.count * 100000 - x.balls).map((x) => ({ name: x.name, key: x.key, team: x.team, count: x.count, sub: `${oversText(x.balls)} overs bowled` })),
+    bestInLoss: top(lostSpells, (x) => x.wickets * 1000 - x.runs),
+    hatTricks: [...hatTricks].sort((a, b) => b.inARow - a.inARow || b.date - a.date),
+    mostCatchesInMatch: top(matchCatches, (x) => x.count),
+    mostRunOuts: top(careers.filter((c) => c.fielding.runOuts), (c) => c.fielding.runOuts).map((c) => ({ name: c.name, key: c.key, team: c.team, count: c.fielding.runOuts, sub: played(c) })),
+    biggestChases: top(totals.filter((x) => x.wonChase), (x) => x.runs),
+    lowestDefended: top(defended, (x) => -x.runs, 3),
+    mostSixesInnings: top(teamSixes.filter((x) => x.count), (x) => x.count),
+    bestPowerplays: top(powerplays, (x) => x.count),
+    winStreaks: top(winStreaks, (x) => x.count),
     partnerships: top(partnerships, (x) => x.runs),
     highestTotals: top(totals, (x) => x.runs),
     lowestTotals: top(totals.filter((x) => !x.wonChase), (x) => -x.runs, 3),
@@ -463,4 +612,44 @@ export function verdict(x: Matchup, ctx?: RivalryContext): Verdict {
     return { ...base, side, title: `${bowl} on top`, line: `${every}${vs}.` };
   }
   return { ...base, side, title: 'Even contest', line: `${x.runs} off ${x.balls}${outs}: about what you'd expect from these two.` };
+}
+
+/** A record a player holds: top of one of the record book's lists. */
+export type HeldRecord = { label: string; value: string };
+
+/**
+ * The record book's lists a player tops, with the figure, for badges on their page. Ties at the top count for everyone
+ * level on the number.
+ */
+export function recordsHeld(r: ReturnType<typeof records>, key: string): HeldRecord[] {
+  type Row = { key: string };
+  const lists: [string, Row[], (x: never) => number, (x: never) => string][] = [
+    ['Most runs', r.mostRuns, (x: { count: number }) => x.count, (x: { count: number }) => String(x.count)],
+    ['Highest score', r.highScores, (x: ScoreRecord) => x.runs, (x: ScoreRecord) => `${x.runs}${x.notOut ? '*' : ''}`],
+    ['Fastest 50', r.fastestFifties, (x: FiftyRecord) => -x.at, (x: FiftyRecord) => `${x.at} balls`],
+    ['Most fifties', r.mostFifties, (x: { count: number }) => x.count, (x: { count: number }) => String(x.count)],
+    ['Most sixes', r.mostSixes, (x: { count: number }) => x.count, (x: { count: number }) => String(x.count)],
+    ['Most fours', r.mostFours, (x: { count: number }) => x.count, (x: { count: number }) => String(x.count)],
+    ['Best strike rate', r.bestStrikeRate, (x: { rate: number }) => x.rate, (x: { rate: number }) => x.rate.toFixed(0)],
+    ['Best average', r.bestAverage, (x: { rate: number }) => x.rate, (x: { rate: number }) => x.rate.toFixed(1)],
+    ['Most runs in an over', r.mostInOver, (x: OverHitRecord) => x.runs, (x: OverHitRecord) => String(x.runs)],
+    ['Most wickets', r.mostWickets, (x: { count: number }) => x.count, (x: { count: number }) => String(x.count)],
+    ['Best bowling', r.bestBowling, (x: BowlingRecord) => x.wickets * 1000 - x.runs, (x: BowlingRecord) => `${x.wickets}/${x.runs}`],
+    ['Best economy', r.bestEconomy, (x: { rate: number }) => -x.rate, (x: { rate: number }) => x.rate.toFixed(2)],
+    ['Most maidens', r.mostMaidens, (x: { count: number }) => x.count, (x: { count: number }) => String(x.count)],
+    ['Most dot balls', r.mostDots, (x: { count: number }) => x.count, (x: { count: number }) => String(x.count)],
+    ['Fastest to 10 wickets', r.fastestToTen, (x: { count: number }) => -x.count, (x: { count: number }) => `${x.count} matches`],
+    ['Most catches in a match', r.mostCatchesInMatch, (x: { count: number }) => x.count, (x: { count: number }) => String(x.count)],
+    ['Most run-outs', r.mostRunOuts, (x: { count: number }) => x.count, (x: { count: number }) => String(x.count)],
+    ['Most Man of the Match', r.mostMoM, (x: { count: number }) => x.count, (x: { count: number }) => `${x.count}×`],
+  ] as never;
+  const out: HeldRecord[] = [];
+  for (const [label, list, score, show] of lists) {
+    const top = list[0];
+    if (!top) continue;
+    const mine = list.find((x) => x.key === key && score(x as never) === score(top as never));
+    if (mine) out.push({ label, value: show(mine as never) });
+  }
+  if (r.hatTricks.some((x) => x.key === key && x.inARow >= 3)) out.push({ label: 'Hat-trick', value: String(r.hatTricks.filter((x) => x.key === key && x.inARow >= 3).length) + '×' });
+  return out;
 }

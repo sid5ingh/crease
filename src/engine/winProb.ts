@@ -1,4 +1,4 @@
-import { allOutAt, inningsState, type InningsState } from './engine.ts';
+import { allOutAt, inningsState, matchState, type InningsState } from './engine.ts';
 import type { Match } from './types.ts';
 
 // Who is winning a chase, ball by ball. Not a betting model: a plain estimate from what the chase needs (runs, balls,
@@ -99,4 +99,31 @@ export function chaseTimeline(match: Match, target: number | null): ChasePoint[]
     if (e.type === 'ball') at(i + 1);
   });
   return points.filter((p, i) => i === 0 || p.balls !== points[i - 1].balls || p.runs !== points[i - 1].runs || p.wickets !== points[i - 1].wickets);
+}
+
+/** The over of a chase that swung the match furthest towards the side that won it. */
+export type TurningPoint = { over: number; team: string; from: number; to: number; runs: number; wickets: number };
+
+/**
+ * Where the match turned: the over of the chase that moved the winners' chance the most their way, with the runs and
+ * wickets in it. Null without a finished chase (a tie, a draw, a match without a second innings) or a real swing.
+ */
+export function turningPoint(match: Match): TurningPoint | null {
+  const st = matchState(match);
+  const chase = st.innings[1];
+  if (!st.result || !st.winner || !chase || chase.target === null) return null;
+  const pts = chaseTimeline(match, chase.target);
+  if (pts.length < 2) return null;
+  const chasingWon = st.winner === chase.battingTeam.id;
+  const theirs = (p: ChasePoint) => (chasingWon ? p.chance : 1 - p.chance);
+  const upTo = (balls: number) => [...pts].reverse().find((p) => p.balls <= balls) ?? pts[0];
+  let best: TurningPoint | null = null;
+  const overs = Math.ceil(pts[pts.length - 1].balls / 6);
+  for (let k = 1; k <= overs; k++) {
+    const a = upTo(6 * (k - 1));
+    const b = upTo(6 * k);
+    const swing = theirs(b) - theirs(a);
+    if (swing > 0.08 && (!best || swing > best.to - best.from)) best = { over: k, team: chasingWon ? chase.battingTeam.name : chase.bowlingTeam.name, from: theirs(a), to: theirs(b), runs: b.runs - a.runs, wickets: b.wickets - a.wickets };
+  }
+  return best;
 }

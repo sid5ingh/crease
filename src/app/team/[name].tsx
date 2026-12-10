@@ -9,7 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, PlayerAvatar, PlayerFigure } from '../../components/Avatar.tsx';
 import { usePhotoKind } from '../../components/MomAward.tsx';
 import { AFTER_FLOOD, Flood, Glass, ScrollEdgeBar, GlassButton, useFloodEdge, FloodZone, HeroCard } from '../../components/Glass.tsx';
-import { CountUp, PopIn, Rise, Tug } from '../../components/motion.tsx';
+import { CountUp, PopIn, Rise } from '../../components/motion.tsx';
 import { FormBadge } from '../../components/Ratings.tsx';
 import { Stars } from '../../components/Stars.tsx';
 import { TeamCrest } from '../../components/TeamCrest.tsx';
@@ -18,7 +18,7 @@ import { Page, useLayout } from '../../components/layout.tsx';
 import { Card, IconButton, MetaPill, PageToneProvider, PressableScale, Screen, SectionLabel, StatRow, usePageTone } from '../../components/ui.tsx';
 import { headToHead, teamNames } from '../../engine/records.ts';
 import { allSeries, keyFor, seriesWon } from '../../engine/stats.ts';
-import { teamProfile, type TeamLeader, type TeamResult } from '../../engine/teamPage.ts';
+import { teamProfile, versus, type TeamLeader, type TeamResult, type VersusPick } from '../../engine/teamPage.ts';
 import { overall } from '../../engine/squad.ts';
 import { nameKey, recentResults, sideStrength, strengthOf, strengths } from '../../engine/teams.ts';
 import { useMatches } from '../../store/matches.tsx';
@@ -295,6 +295,31 @@ export default function TeamScreen() {
       <Leaders title="Most catches" unit="catches" rows={t.catches} />
     </View>
   );
+  const meetings = rival ? t.results.filter((r) => nameKey(r.opponent) === nameKey(rival.x)).reverse() : [];
+  const vs = rival ? versus(matches, t.name, rival.x) : null;
+  const vsRow = (label: string, p: VersusPick | null, unit: string, bad?: boolean) =>
+    p && (
+      <PressableScale key={label} scaleTo={0.98} onPress={() => router.push({ pathname: '/player/[key]', params: { key: p.key } })} accessibilityLabel={`${label}: ${p.name}, ${p.value} ${unit}`} style={styles.rvRow}>
+        <PlayerAvatar name={p.name} size={36} />
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={[styles.rvLabel, bad && { color: colors.danger }]}>{label}</Text>
+          <Text style={styles.rvName} numberOfLines={1}>{p.name}</Text>
+        </View>
+        <View style={{ alignItems: 'flex-end' }}>
+          <Text style={styles.rvValue}>{p.value}</Text>
+          <Text style={styles.rvUnit}>{unit}</Text>
+        </View>
+      </PressableScale>
+    );
+  const vsRows = vs
+    ? [
+        vsRow('Best with the bat', vs.bestBat, 'average'),
+        vsRow('Tightest with the ball', vs.bestBowl, 'an over'),
+        vsRow('Struggles with the bat', vs.worstBat, 'average', true),
+        vsRow('Most expensive', vs.worstBowl, 'an over', true),
+        vsRow('Most ducks', vs.mostDucks, 'ducks', true),
+      ].filter(Boolean)
+    : [];
   const h2hN = rival && rival.h.played > 0 && (
     <View>
       <SectionLabel flush={opens.has('h2h')}>Head to head</SectionLabel>
@@ -317,12 +342,14 @@ export default function TeamScreen() {
               </Text>
             </View>
           </View>
-          <Tug
-            edge={rival.h.winsA + rival.h.winsB ? rival.h.winsA / (rival.h.winsA + rival.h.winsB) : 0.5}
-            style={{ height: 10 }}
-            leftStyle={{ height: 10, backgroundColor: side.accent, borderTopLeftRadius: 5, borderBottomLeftRadius: 5 }}
-            rightStyle={{ height: 10, backgroundColor: teamTheme(rival.x).accent, borderTopRightRadius: 5, borderBottomRightRadius: 5 }}
-          />
+          {/* Every meeting, oldest first: the winner's badge, or a dash for a tie or a draw. */}
+          <View style={styles.h2hTimeline} accessibilityLabel={`Every meeting, oldest first: ${meetings.map((r) => (r.outcome === 'W' ? t.name : r.outcome === 'L' ? rival.x : 'level')).join(', ')}`}>
+            {meetings.map((r) => (
+              <View key={r.matchId} style={styles.h2hDot}>
+                {r.outcome === 'W' ? <TeamCrest name={t.name} size={24} /> : r.outcome === 'L' ? <TeamCrest name={rival.x} size={24} /> : <Text style={styles.rowSub}>–</Text>}
+              </View>
+            ))}
+          </View>
           <Text style={styles.h2hLine}>
             {rival.h.winsA === rival.h.winsB ? `Level at ${rival.h.winsA} wins each` : `${rival.h.winsA > rival.h.winsB ? t.name : rival.x} lead ${Math.max(rival.h.winsA, rival.h.winsB)} to ${Math.min(rival.h.winsA, rival.h.winsB)}`} in{' '}
             {rival.h.played} {rival.h.played === 1 ? 'match' : 'matches'}
@@ -335,6 +362,19 @@ export default function TeamScreen() {
           </View>
         </Card>
       </PressableScale>
+      {vsRows.length > 0 && (
+        <>
+          <SectionLabel sub="best and worst">{`Against ${rival.x.split(' ').pop()}`}</SectionLabel>
+          <Card style={{ paddingVertical: space.xs }}>
+            {vsRows.map((row, i) => (
+              <View key={i}>
+                {i > 0 && <View style={styles.rvHair} />}
+                {row}
+              </View>
+            ))}
+          </Card>
+        </>
+      )}
     </View>
   );
 
@@ -655,6 +695,14 @@ const styles = StyleSheet.create({
   honourName: { flex: 1, color: colors.text, fontSize: 15, ...font.semibold },
 
   h2h: { gap: space.md, borderRadius: 24 },
+  h2hTimeline: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, justifyContent: 'center' },
+  h2hDot: { width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceHi },
+  rvRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
+  rvHair: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 48 },
+  rvLabel: { color: colors.muted, fontSize: 12, ...font.semibold },
+  rvName: { color: colors.text, fontSize: 16, ...font.bold },
+  rvValue: { color: colors.text, fontSize: 22, ...font.heavy, letterSpacing: -0.5 },
+  rvUnit: { color: colors.faint, fontSize: 11, ...font.semibold },
   h2hRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   h2hWins: { fontSize: 52, lineHeight: 56, ...font.heavy, letterSpacing: -2, ...type.num },
   h2hLine: { color: colors.text, fontSize: 17, ...font.semibold, textAlign: 'center' },

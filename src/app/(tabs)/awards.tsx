@@ -6,7 +6,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlayerAvatar } from '../../components/Avatar.tsx';
 import { AFTER_FLOOD, Flood, Glass, ScrollEdgeBar, useFloodEdge, FloodZone, HeroCard } from '../../components/Glass.tsx';
 import { Columns, Page, useLayout } from '../../components/layout.tsx';
-import { BigTitle, Card, FadeIn, inYear, matchYears, MetaPill, PressableScale, Screen, SectionLabel, StatRow, type IconName } from '../../components/ui.tsx';
+import { BigTitle, Card, FadeIn, inYear, matchYears, MetaPill, PressableScale, Screen, SectionLabel, StatRow, useToast, type IconName } from '../../components/ui.tsx';
+import { WrappedEntry } from '../../components/Wrapped.tsx';
 import { Rise } from '../../components/motion.tsx';
 import { BrassIcon } from '../../components/HonoursBoard.tsx';
 import { StatsNav } from '../../components/StatsNav.tsx';
@@ -237,6 +238,7 @@ export default function Awards() {
   const mvp = headline?.winners[0];
   const standing = mvp ? `${mvp.name} is ${headline.title}` : awards.length ? `${cards.length} trophies handed out` : 'The caps and trophies of the season';
   const scrollY = useRef(new Animated.Value(0)).current;
+  const toast = useToast();
 
   const runnersUp = Boolean(headline && headline.winners.length > 1);
   const body = awards.length ? (
@@ -246,8 +248,11 @@ export default function Awards() {
           <RunnersUp award={headline} />
         </FadeIn>
       )}
+      <View style={{ marginTop: runnersUp ? space.lg : 0, marginBottom: space.sm }}>
+        <WrappedEntry matches={inYear(every, year)} label={year === null ? 'Every season' : `${year} season`} notify={toast.show} />
+      </View>
       {cards.length > 0 && (
-        <SectionLabel flush={!runnersUp} sub={`${cards.length} ${cards.length === 1 ? 'award' : 'awards'}`}>
+        <SectionLabel flush={false} sub={`${cards.length} ${cards.length === 1 ? 'award' : 'awards'}`}>
           Trophy cabinet
         </SectionLabel>
       )}
@@ -295,6 +300,7 @@ export default function Awards() {
         <Page style={{ marginTop: AFTER_FLOOD }}>{body}</Page>
       </Animated.ScrollView>
       {!wide && <ScrollEdgeBar y={scrollY} from={120} title={title} />}
+      {toast.element}
     </Screen>
   );
 }

@@ -13,6 +13,7 @@ import { Rise } from './motion.tsx';
 import { TeamCrest } from './TeamCrest.tsx';
 import { Button, Sheet, type ToastTone } from './ui.tsx';
 import { pictureFileName } from '../engine/backup.ts';
+import { turningPoint } from '../engine/winProb.ts';
 import { AppMark } from './AppMark.tsx';
 
 // The poster people actually send round the group: always in the night colours, whatever the app theme, so
@@ -38,6 +39,7 @@ function bestBowl(s: InningsState) {
 function Card({ match, all }: { match: Match; all: Match[] }) {
   const state = matchState(match);
   const mom = playerOfTheMatch(match);
+  const turn = turningPoint(match);
   const series = match.series ? seriesState(all.filter((m) => m.series?.id === match.series!.id)) : null;
   const winner = match.teams.find((t) => t.id === state.winner);
   const date = new Date(match.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -94,6 +96,15 @@ function Card({ match, all }: { match: Match; all: Match[] }) {
         })}
       </View>
 
+      {turn && (
+        <View style={styles.turn}>
+          <Text style={styles.turnLabel}>TURNING POINT · OVER {turn.over}</Text>
+          <Text style={styles.turnLine} numberOfLines={2}>
+            {turn.runs} run{turn.runs === 1 ? '' : 's'}
+            {turn.wickets ? `, ${turn.wickets} wicket${turn.wickets === 1 ? '' : 's'}` : ''} · {turn.team} {Math.round(turn.from * 100)}% → {Math.round(turn.to * 100)}%
+          </Text>
+        </View>
+      )}
       {mom && (
         <LinearGradient colors={[C.brass, C.brassDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.mom}>
           <Icon name="star" size={20} color={C.ink} />
@@ -180,6 +191,9 @@ const styles = StyleSheet.create({
   teamScore: { ...font.posterBlack, fontSize: 22, color: C.text, fontVariant: ['tabular-nums'] },
   overs: { ...font.poster, fontSize: 12, color: C.muted },
   perf: { color: C.muted, ...font.semibold, fontSize: 11, marginTop: 1 },
+  turn: { marginTop: 10, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1, borderColor: C.line },
+  turnLabel: { color: C.brass, ...font.heavy, fontSize: 10, letterSpacing: 1.2 },
+  turnLine: { color: '#F4F1E6', ...font.bold, fontSize: 13, marginTop: 3 },
   mom: { marginTop: 'auto', borderRadius: 12, padding: 12, flexDirection: 'row', alignItems: 'center', gap: 12 },
   momLabel: { ...font.bold, fontSize: 11, letterSpacing: 1.4, color: C.ink, opacity: 0.7 },
   momName: { ...font.posterBlack, fontSize: 17, lineHeight: 20, color: C.ink },

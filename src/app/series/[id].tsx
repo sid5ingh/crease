@@ -14,6 +14,8 @@ import { Motif } from '../../components/Motif.tsx';
 import { matchState, oversText } from '../../engine/engine.ts';
 import { careerStats, COMMON_TEAM, seriesState } from '../../engine/stats.ts';
 import type { Match } from '../../engine/types.ts';
+import { teamOfSeries } from '../../engine/ratings.ts';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useMatches } from '../../store/matches.tsx';
 import { useMatchFiles } from '../../store/useMatchFiles.ts';
 import { colors, font, hero, radius, space, type, FIELD } from '../../theme.ts';
@@ -58,6 +60,47 @@ function Leaders({ matches }: { matches: Match[] }) {
       {col('Most runs', runs, (c) => c.batting.runs, ['run', 'runs'])}
       {col('Most wickets', wkts, (c) => c.bowling.wickets, ['wkt', 'wkts'])}
     </View>
+  );
+}
+
+/**
+ * The team of the series, as a team sheet on the field's green: batters, all-rounders, bowlers, each with the average
+ * rating that picked them. Only once there's more than one match to judge by.
+ */
+function SeriesXI({ matches }: { matches: Match[] }) {
+  const xi = useMemo(() => teamOfSeries(matches), [matches]);
+  const { wide } = useLayout();
+  if (xi.length < 2) return null;
+  // The best of them wears the gold.
+  const top = Math.max(...xi.map((p) => p.rating));
+  const ROLE = { bat: 'BAT', ar: 'ALL', bowl: 'BOWL' } as const;
+  return (
+    <LinearGradient colors={FIELD} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.xi}>
+      <Motif kind="field" color="#FFFFFF" opacity={0.05} />
+      <View style={styles.xiGrid}>
+        {xi.map((p) => (
+          <PressableScale
+            key={p.key}
+            scaleTo={0.95}
+            wrapStyle={{ width: wide ? '25%' : '33.33%' }}
+            onPress={() => router.push({ pathname: '/player/[key]', params: { key: p.key } })}
+            accessibilityLabel={`${p.name}, ${ROLE[p.role].toLowerCase()}, rated ${p.rating.toFixed(1)}`}
+            style={styles.xiCell}
+          >
+            <View>
+              <PlayerAvatar name={p.name} size={52} />
+              <View style={[styles.xiRate, p.rating === top && styles.xiRateTop]}>
+                <Text style={styles.xiRateText}>{p.rating.toFixed(1)}</Text>
+              </View>
+            </View>
+            <Text style={styles.xiName} numberOfLines={1}>
+              {short(p.name)}
+            </Text>
+            <Text style={styles.xiRole}>{ROLE[p.role]}</Text>
+          </PressableScale>
+        ))}
+      </View>
+    </LinearGradient>
   );
 }
 
@@ -428,6 +471,12 @@ export default function SeriesScreen() {
                   <>
                     <SectionLabel sub="this series">Leaders</SectionLabel>
                     <Leaders matches={s.matches} />
+                    {s.played > 1 && (
+                      <>
+                        <SectionLabel sub="by rating">Team of the series</SectionLabel>
+                        <SeriesXI matches={s.matches} />
+                      </>
+                    )}
                     <SectionLabel sub="everyone">Series stats</SectionLabel>
                     <SeriesTables matches={s.matches} />
                   </>
@@ -492,6 +541,14 @@ export default function SeriesScreen() {
 }
 
 const styles = StyleSheet.create({
+  xi: { borderRadius: 26, overflow: 'hidden', paddingVertical: space.lg, paddingHorizontal: space.sm },
+  xiGrid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: space.lg },
+  xiCell: { alignItems: 'center', gap: 2 },
+  xiRate: { position: 'absolute', right: -8, bottom: -4, borderRadius: 10, paddingHorizontal: 6, paddingVertical: 2, backgroundColor: '#FFFFFF' },
+  xiRateTop: { backgroundColor: '#E8CB8A' },
+  xiRateText: { color: '#0B1A10', fontSize: 11, ...font.heavy, ...type.num },
+  xiName: { color: '#FFFFFF', fontSize: 13, ...font.bold, marginTop: 6, maxWidth: 104 },
+  xiRole: { color: 'rgba(255,255,255,0.7)', fontSize: 10, letterSpacing: 1, ...font.heavy },
   header: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingVertical: space.sm },
   missing: { color: colors.muted, textAlign: 'center', fontSize: 15, ...font.regular, marginBottom: space.md },
   missingWrap: { flex: 1, justifyContent: 'center', gap: space.md, padding: space.xl },
