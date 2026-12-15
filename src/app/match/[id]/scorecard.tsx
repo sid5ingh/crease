@@ -15,6 +15,7 @@ import { BallByBall, Partnerships, ChaseInsights, RunRace } from '../../../compo
 import { FallOfWickets, Manhattan, RunMix, sideColors } from '../../../components/ScoreCharts.tsx';
 import { TeamCrest } from '../../../components/TeamCrest.tsx';
 import { SeamDivider } from '../../../components/cricket.tsx';
+import { useMatchSwipe } from '../../../components/MatchSwipe.tsx';
 import { StumpsScreen } from '../../../components/ErrorBoundary.tsx';
 import { CountUp, Pulse, PopIn, Rise } from '../../../components/motion.tsx';
 import { BallChip, Button, Card, IconButton, MetaPill, PressableScale, Screen, SectionLabel, Segmented, Sheet, useToast, WideHead } from '../../../components/ui.tsx';
@@ -834,6 +835,8 @@ export default function Scorecard() {
   const scrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
   const scrolledTo = useRef(0);
   const [wideTabY, setWideTabY] = useState(0);
+  // Sideways to the next or last finished match, unless a ball is being fixed.
+  const swipe = useMatchSwipe(id, !editMode);
 
   if (!match)
     return ready ? (
@@ -1181,72 +1184,78 @@ export default function Scorecard() {
             />
           </Page>
         </View>
-        <ScrollView
-          ref={scrollRef}
-          stickyHeaderIndices={[1]}
-          scrollEventThrottle={32}
-          onScroll={(e) => (scrolledTo.current = e.nativeEvent.contentOffset.y)}
-          contentContainerStyle={{ paddingBottom: insets.bottom + space.xxl }}
-        >
-          <View style={{ paddingHorizontal: pad }}>
-            <Page>
-              <LinearGradient colors={tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroPanel}>
-                <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)']} style={StyleSheet.absoluteFill} />
-                <ResultHero {...heroProps} />
-              </LinearGradient>
-            </Page>
-          </View>
-          <View style={{ backgroundColor: colors.bg, paddingHorizontal: pad, paddingTop: space.lg, paddingBottom: space.sm }} onLayout={(e) => setWideTabY(e.nativeEvent.layout.y)}>
-            <Page>
-              <TabBar tabs={tabs} value={shown} onChange={pickTab} />
-            </Page>
-          </View>
-          <View style={{ paddingHorizontal: pad }}>
-            <Page>{pageBody}</Page>
-          </View>
-        </ScrollView>
-        {sheets}
-      </Screen>
-    );
+        <Animated.View style={swipe.slide} {...swipe.handlers}>
+            <ScrollView
+              ref={scrollRef}
+              stickyHeaderIndices={[1]}
+              scrollEventThrottle={32}
+              onScroll={(e) => (scrolledTo.current = e.nativeEvent.contentOffset.y)}
+              contentContainerStyle={{ paddingBottom: insets.bottom + space.xxl }}
+            >
+              <View style={{ paddingHorizontal: pad }}>
+                <Page>
+                  <LinearGradient colors={tint} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.heroPanel}>
+                    <LinearGradient pointerEvents="none" colors={['rgba(0,0,0,0)', 'rgba(0,0,0,0.25)']} style={StyleSheet.absoluteFill} />
+                    <ResultHero {...heroProps} />
+                  </LinearGradient>
+                </Page>
+              </View>
+              <View style={{ backgroundColor: colors.bg, paddingHorizontal: pad, paddingTop: space.lg, paddingBottom: space.sm }} onLayout={(e) => setWideTabY(e.nativeEvent.layout.y)}>
+                <Page>
+                  <TabBar tabs={tabs} value={shown} onChange={pickTab} />
+                </Page>
+              </View>
+              <View style={{ paddingHorizontal: pad }}>
+                <Page>{pageBody}</Page>
+              </View>
+            </ScrollView>
+          </Animated.View>
+          {swipe.hint}
+          {sheets}
+        </Screen>
+      );
 
-  // A phone: the result straight on the flood under the status bar, glass buttons on it; once scrolled, the glass bar.
-  const barH = insets.top + 48;
-  const title = `${shortSide(match.teams[0].name, match)} v ${shortSide(match.teams[1].name, match)}`;
-  const top = (
-    <View style={styles.topBar}>
-      <FloodButton icon="chevron-back" label="Back" onPress={back} />
-      <View style={{ flex: 1 }} />
-      {admin && editMode && <FloodButton icon="checkmark" label="Done editing" onPress={() => setEditMode(false)} />}
-      {state.result && <FloodButton icon="share-outline" label="Share result picture" onPress={() => setSharing(true)} />}
-      <FloodButton icon="ellipsis-horizontal" label="Match options" onPress={() => setMenu(true)} />
-    </View>
-  );
-  return (
-    <Screen style={{ paddingTop: 0 }}>
-      <Animated.ScrollView
-        ref={scrollRef}
-        contentContainerStyle={{ paddingBottom: insets.bottom + space.xxl }}
-        scrollEventThrottle={16}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
-          useNativeDriver: Platform.OS !== 'web',
-          listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-            const y = e.nativeEvent.contentOffset.y;
-            scrolledTo.current = y;
-            setScrolled(y > 120);
-            setStuck(tabY > 0 && y > tabY - barH);
-          },
-        })}
-      >
-        <Flood motif="scorebook" tint={tint} height={edge.height} fade={edge.fade} />
-        {/* The hero, measured, so the flood fades out just under it and the tabs start on the page. */}
-        <FloodZone tint={tint} style={{ paddingHorizontal: space.lg, paddingTop: insets.top + space.sm }} onLayout={edge.onLayout}>
-          <ResultHero {...heroProps} top={top} />
-        </FloodZone>
-        <View style={[styles.tabWrap, { marginTop: AFTER_FLOOD }]} onLayout={(e) => setTabY(e.nativeEvent.layout.y)}>
-          <TabBar tabs={tabs} value={shown} onChange={pickTab} />
-        </View>
-        <View style={{ paddingHorizontal: space.lg }}>{pageBody}</View>
-      </Animated.ScrollView>
+    // A phone: the result straight on the flood under the status bar, glass buttons on it; once scrolled, the glass bar.
+    const barH = insets.top + 48;
+    const title = `${shortSide(match.teams[0].name, match)} v ${shortSide(match.teams[1].name, match)}`;
+    const top = (
+      <View style={styles.topBar}>
+        <FloodButton icon="chevron-back" label="Back" onPress={back} />
+        <View style={{ flex: 1 }} />
+        {admin && editMode && <FloodButton icon="checkmark" label="Done editing" onPress={() => setEditMode(false)} />}
+        {state.result && <FloodButton icon="share-outline" label="Share result picture" onPress={() => setSharing(true)} />}
+        <FloodButton icon="ellipsis-horizontal" label="Match options" onPress={() => setMenu(true)} />
+      </View>
+    );
+    return (
+      <Screen style={{ paddingTop: 0 }}>
+        <Animated.View style={swipe.slide} {...swipe.handlers}>
+        <Animated.ScrollView
+          ref={scrollRef}
+          contentContainerStyle={{ paddingBottom: insets.bottom + space.xxl }}
+          scrollEventThrottle={16}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
+            useNativeDriver: Platform.OS !== 'web',
+            listener: (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+              const y = e.nativeEvent.contentOffset.y;
+              scrolledTo.current = y;
+              setScrolled(y > 120);
+              setStuck(tabY > 0 && y > tabY - barH);
+            },
+          })}
+        >
+          <Flood motif="scorebook" tint={tint} height={edge.height} fade={edge.fade} />
+          {/* The hero, measured, so the flood fades out just under it and the tabs start on the page. */}
+          <FloodZone tint={tint} style={{ paddingHorizontal: space.lg, paddingTop: insets.top + space.sm }} onLayout={edge.onLayout}>
+            <ResultHero {...heroProps} top={top} />
+          </FloodZone>
+          <View style={[styles.tabWrap, { marginTop: AFTER_FLOOD }]} onLayout={(e) => setTabY(e.nativeEvent.layout.y)}>
+            <TabBar tabs={tabs} value={shown} onChange={pickTab} />
+          </View>
+          <View style={{ paddingHorizontal: space.lg }}>{pageBody}</View>
+        </Animated.ScrollView>
+      </Animated.View>
+      {swipe.hint}
       {stuck && (
         <View style={[styles.floatTabs, { top: barH }]}>
           <View pointerEvents="none" style={StyleSheet.absoluteFill}>

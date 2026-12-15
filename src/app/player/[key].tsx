@@ -27,8 +27,10 @@ import {
   isPlaceholder,
   keyFor,
   strikeRate,
+  type Career,
   type MatchLine,
 } from '../../engine/stats.ts';
+import { useMe } from '../../store/me.ts';
 import { useMatches } from '../../store/matches.tsx';
 import { useSquad } from '../../store/squad.ts';
 import { useAccess, usePhotos, useSetPhoto } from '../../store/sync.tsx';
@@ -41,6 +43,8 @@ const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'n
 const shortDay = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
 const pct = (n: number, d: number) => (d ? Math.round((n / d) * 100) : 0);
 const openCard = (matchId: string) => router.push({ pathname: '/match/[id]/scorecard', params: { id: matchId } });
+/** Podium places, as the hero's stickers say them. */
+const ORDINAL = ['1st', '2nd', '3rd'];
 const resultWord = (won: boolean | null) => (won === null ? 'No result' : won ? 'Won' : 'Lost');
 
 /**
@@ -379,6 +383,7 @@ const TABS: { value: Tab; label: string }[] = [
 export default function PlayerProfile() {
   const { key } = useLocalSearchParams<{ key: string }>();
   const { matches, ready } = useMatches();
+  const { key: myKey } = useMe();
   const insets = useSafeAreaInsets();
   const edge = useFloodEdge(insets.top + 600);
   const { squad } = useSquad();
@@ -396,6 +401,21 @@ export default function PlayerProfile() {
   const years = useMemo(() => matchYears((whole?.history ?? []).map((h) => ({ createdAt: h.date }))), [whole]);
   const seasonMatches = useMemo(() => inYear(matches, year), [matches, year]);
   const c = useMemo(() => (year === null ? whole : careerStats(seasonMatches).find((x) => x.key === key) ?? whole), [whole, year, seasonMatches, key, squad]);
+  // Everyone's figures for the same span, so the hero can say where this player stands in the club.
+  const field = useMemo(() => careerStats(seasonMatches), [seasonMatches, squad]);
+  // Whoever holds the phone, when they have a career of their own: Compare then sets them side by side in one tap.
+  const iPlay = Boolean(myKey) && (whole?.key === myKey || field.some((x) => x.key === myKey));
+  // A top-three place in runs or wickets, as a sticker on the hero ("1st in runs"); nothing below the podium.
+  const places = useMemo(() => {
+    if (!c) return [];
+    const placeBy = (value: (x: Career) => number) => (value(c) > 0 ? 1 + field.filter((x) => value(x) > value(c)).length : 0);
+    return (
+      [
+        ['runs', placeBy((x) => x.batting.runs)],
+        ['wickets', placeBy((x) => x.bowling.wickets)],
+      ] as const
+    ).filter(([, place]) => place >= 1 && place <= 3);
+  }, [c, field]);
   // A squad regular wears the side Me, Squad and Teams show them in (their current one); anyone else the side they play for most.
   const team = useMemo(() => {
     if (!whole) return COMMON_TEAM;
@@ -446,6 +466,9 @@ export default function PlayerProfile() {
     );
   }
 
+  const vsMe = iPlay && myKey !== c.key;
+  const compare = () => router.push({ pathname: '/compare', params: vsMe ? { a: myKey!, b: c.key } : { a: c.key } });
+  const compareLabel = vsMe ? `Compare ${c.name} with me` : `Compare ${c.name} with another player`;
   const wins = c.history.filter((h) => h.won === true).length;
   const losses = c.history.filter((h) => h.won === false).length;
   const decided = wins + losses;
@@ -1029,10 +1052,10 @@ export default function PlayerProfile() {
       <View style={styles.topBar}>
         <GlassButton icon="chevron-back" label="Back" onPress={goBack} />
         <View style={{ flex: 1 }} />
-        <PressableScale scaleTo={0.94} accessibilityLabel={`Compare ${c.name} with another player`} onPress={() => router.push({ pathname: '/compare', params: { a: c.key } })}>
+        <PressableScale scaleTo={0.94} accessibilityLabel={compareLabel} onPress={compare}>
           <Glass tone="onColor" style={styles.glassPill}>
             <Icon name="git-compare-outline" size={17} color="#FFFFFF" />
-            <Text style={styles.glassPillText}>Compare</Text>
+            <Text style={styles.glassPillText}>{vsMe ? 'Compare with me' : 'Compare'}</Text>
           </Glass>
         </PressableScale>
       </View>
@@ -1063,6 +1086,9 @@ export default function PlayerProfile() {
             {teamPill}
             <MetaPill onTint icon={role === 'Bowler' ? 'baseball' : role === 'Fielder' ? 'hand-left' : 'cricket'} label={role} />
             {rated.form !== null && <MetaPill onTint icon="flame" label={`Form ${rated.form.toFixed(1)}`} />}
+            {places.map(([what, place]) => (
+              <MetaPill key={what} onTint icon={place === 1 ? 'trophy' : 'podium-outline'} label={`${ORDINAL[place - 1]} in ${what}`} />
+            ))}
           </View>
         </View>
       </View>
@@ -1117,7 +1143,7 @@ export default function PlayerProfile() {
           from={wide ? 200 : 260}
           title={c.name}
           left={<IconButton icon="chevron-back" label="Back" onPress={goBack} />}
-          right={<IconButton icon="git-compare-outline" label={`Compare ${c.name} with another player`} onPress={() => router.push({ pathname: '/compare', params: { a: c.key } })} />}
+          right={<IconButton icon="git-compare-outline" label={compareLabel} onPress={compare} />}
         />
         {toast.element}
       </Screen>

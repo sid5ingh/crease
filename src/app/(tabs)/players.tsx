@@ -14,6 +14,7 @@ import { TeamCrest } from '../../components/TeamCrest.tsx';
 import { BigTitle, Button, Chip, FadeIn, IconButton, inYear, matchYears, MetaPill, PressableScale, Screen, SectionLabel, Segmented, StatRow, WideHead } from '../../components/ui.tsx';
 import { battingAverage, bestFigures, bowlingAverage, bowlingOvers, careerStats, COMMON_TEAM, economy, strikeRate, type Career } from '../../engine/stats.ts';
 import { useMatches } from '../../store/matches.tsx';
+import { useMe } from '../../store/me.ts';
 import { useSquad } from '../../store/squad.ts';
 import { colors, font, radius, space, type, FIELD } from '../../theme.ts';
 
@@ -153,11 +154,15 @@ function LeaderStats({ c, board }: { c: Career; board: Board }) {
 }
 
 /** A leaderboard row in a grouped list: rank, face, who and for which side, the small figures, the big one at right. */
-function Row({ c, rank, board, last }: { c: Career; rank: number; board: Board; last: boolean }) {
+/**
+ * One place on the board. The unit sits under the first figure only (the rest read the same), and the row of whoever
+ * holds the phone is tinted and marked You, as Apple Fitness marks you in a competition.
+ */
+function Row({ c, rank, board, first, last, mine }: { c: Career; rank: number; board: Board; first: boolean; last: boolean; mine: boolean }) {
   const main = mainOf(c, board);
   return (
     <>
-      <PressableScale scaleTo={0.985} onPress={() => open(c)} style={styles.row} accessibilityLabel={`${c.name}, ${c.team}, number ${rank}, ${main} ${BOARDS[board].unit}`}>
+      <PressableScale scaleTo={0.985} onPress={() => open(c)} style={[styles.row, mine && styles.rowMine]} accessibilityLabel={`${mine ? 'You, ' : ''}${c.name}, ${c.team}, number ${rank}, ${main} ${BOARDS[board].unit}`}>
         <Text style={[styles.rank, rank <= 3 && { color: colors.gold }]}>{rank}</Text>
         <PlayerAvatar name={c.name} size={40} />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -165,6 +170,11 @@ function Row({ c, rank, board, last }: { c: Career; rank: number; board: Board; 
             {c.name}
           </Text>
           <View style={styles.teamLine}>
+            {mine && (
+              <View style={styles.you}>
+                <Text style={styles.youText}>You</Text>
+              </View>
+            )}
             {c.team !== COMMON_TEAM && <TeamCrest name={c.team} size={14} />}
             <Text numberOfLines={1} style={styles.team}>
               {c.team}
@@ -178,7 +188,7 @@ function Row({ c, rank, board, last }: { c: Career; rank: number; board: Board; 
         </View>
         <View style={{ alignItems: 'flex-end' }}>
           <Text style={styles.mainValue}>{main}</Text>
-          <Text style={styles.mainUnit}>{BOARDS[board].unit}</Text>
+          {first && <Text style={styles.mainUnit}>{BOARDS[board].unit}</Text>}
         </View>
       </PressableScale>
       {!last && <View style={styles.hair} />}
@@ -294,6 +304,7 @@ function Table({ rows, board, desk }: { rows: { c: Career; rank: number }[]; boa
 export default function Players() {
   const access = useAccess();
   const { matches, ready } = useMatches();
+  const { key: myKey } = useMe();
   const [board, setBoard] = useState<Board>('batting');
   const [query, setQuery] = useState('');
   const { squad } = useSquad();
@@ -507,7 +518,7 @@ export default function Players() {
             <SectionLabel sub={phoneSub}>{phoneLabel}</SectionLabel>
             <View style={styles.group}>
               {phoneList.map(({ c, rank }, i) => (
-                <Row key={`${key}-${c.key}`} c={c} rank={rank} board={board} last={i === phoneList.length - 1} />
+                <Row key={`${key}-${c.key}`} c={c} rank={rank} board={board} first={i === 0} last={i === phoneList.length - 1} mine={c.key === myKey} />
               ))}
             </View>
           </>
@@ -553,6 +564,9 @@ const styles = StyleSheet.create({
 
   group: { backgroundColor: colors.surface, borderRadius: 22, overflow: 'hidden' },
   row: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 72 },
+  rowMine: { backgroundColor: colors.accentDim },
+  you: { paddingHorizontal: 7, height: 18, borderRadius: 9, justifyContent: 'center', backgroundColor: colors.accent },
+  youText: { color: colors.onAccent, fontSize: 11, ...font.bold },
   hair: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: space.lg + 24 + space.md + 40 + space.md },
   rank: { width: 24, color: colors.faint, fontSize: 15, ...font.semibold, ...type.num, textAlign: 'center' },
   name: { color: colors.text, fontSize: 17, ...font.semibold },

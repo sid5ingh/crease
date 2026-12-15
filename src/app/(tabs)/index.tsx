@@ -15,6 +15,7 @@ import { matchState, oversText } from '../../engine/engine.ts';
 import { allSeries, careerStats, type SeriesState } from '../../engine/stats.ts';
 import { onThisDay, streakAlerts } from '../../engine/moments.ts';
 import type { Match } from '../../engine/types.ts';
+import { useMe } from '../../store/me.ts';
 import { useMatches } from '../../store/matches.tsx';
 import { useMatchFiles } from '../../store/useMatchFiles.ts';
 import { useAccess, useClubSync } from '../../store/sync.tsx';
@@ -675,14 +676,18 @@ function Results({ done, wide, onMore }: { done: Match[]; wide: boolean; onMore:
 /** A score like 2–1 kept on one line: word joiners either side of the dash, so a wrap never splits it. */
 const keepScore = (text: string) => text.replace(/(\d)–(\d)/g, '$1\u2060–\u2060$2');
 
-/** Morning, afternoon or evening, by the phone's clock. */
-const greeting = () => {
+/** Morning, afternoon or evening by the phone's clock, to whoever holds it when Me knows: short enough for one line. */
+const greeting = (name?: string) => {
   const h = new Date().getHours();
-  return h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : 'Good evening';
+  const time = h >= 5 && h < 12 ? 'Good morning' : h >= 12 && h < 17 ? 'Good afternoon' : 'Good evening';
+  const first = name?.trim().split(/\s+/)[0];
+  if (!first) return time;
+  return `${time}, ${first}`.length <= 20 ? `${time}, ${first}` : `Hi, ${first}`;
 };
 
 export default function Home() {
   const { matches, deleteMatch, ready, importMatches } = useMatches();
+  const { name: me } = useMe();
   const toast = useToast();
   const { exportEverything } = useMatchFiles(toast.show);
   const sync = useClubSync();
@@ -770,7 +775,7 @@ export default function Home() {
           <AppMark size={30} />
           <Text style={styles.wordmark}>Crease</Text>
         </View>
-        <BigTitle onTint title={greeting()} sub={standing} />
+        <BigTitle onTint title={greeting(me)} sub={standing} />
       </View>
     ),
     asked: (

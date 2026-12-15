@@ -11,12 +11,11 @@ import { BigTitle, Button, Card, IconButton, MetaPill, PageToneProvider, Pressab
 import { AFTER_FLOOD, Flood, Glass, ScrollEdgeBar, GlassButton, useFloodEdge, FloodZone, HeroCard } from '../../components/Glass.tsx';
 import { playerRatings } from '../../engine/ratings.ts';
 import { bigHits, matchups } from '../../engine/records.ts';
-import { battingAverage, bestFigures, careerStats, economy, playerKey, strikeRate } from '../../engine/stats.ts';
-import { playerForEmail } from '../../engine/squad.ts';
+import { battingAverage, bestFigures, careerStats, economy, strikeRate } from '../../engine/stats.ts';
 import { photoFor } from '../../engine/photos.ts';
 import { nameKey } from '../../engine/teams.ts';
 import { useMatches } from '../../store/matches.tsx';
-import { usePrefs } from '../../store/prefs.ts';
+import { useMe } from '../../store/me.ts';
 import { useSquad } from '../../store/squad.ts';
 import { TeamCrest } from '../../components/TeamCrest.tsx';
 import { RequestEditor, RoleChip, SignOutButton, SyncLine } from '../../components/ClubSync.tsx';
@@ -39,23 +38,13 @@ export default function ProfileScreen() {
   const photos = usePhotos();
   const setPhoto = useSetPhoto();
   const toast = useToast();
-  const { prefs, setPrefs } = usePrefs();
   const sync = useClubSync();
   const scrollY = useRef(new Animated.Value(0)).current;
-  const account = sync.user?.email ?? '';
-  // The squad player with this account's email is them; a pick made on this phone (for anyone else) comes after.
-  const byEmail = playerForEmail(squad, sync.user?.email);
-  const me = prefs.me?.[account] ?? byEmail?.name;
-  const choose = (name: string | null) => {
-    const next = { ...(prefs.me ?? {}) };
-    if (name) next[account] = name;
-    else delete next[account];
-    setPrefs({ me: next });
-  };
+  const { name: me, key: myKey, choose, account, byEmail, picked } = useMe();
 
   // Their squad entry and career, by the same key the player pages use.
   const player = me ? squad.find((p) => nameKey(p.name) === nameKey(me)) : undefined;
-  const key = me ? playerKey({ id: '', name: '', players: [] }, me) : '';
+  const key = myKey ?? '';
   const career = useMemo(() => (key ? careerStats(matches).find((c) => c.key === key) : undefined), [matches, key]);
   const hits = useMemo(() => (key ? bigHits(matchups(matches), key) : []), [matches, key, squad]);
   const rated = useMemo(() => (key ? playerRatings(matches, key) : null), [matches, key]);
@@ -119,21 +108,7 @@ export default function ProfileScreen() {
       <RequestEditor />
     </Card>
   );
-  // Settings as a row of its own, under the account: the way in from the page body, as well as from the glass button.
-  const settingsRow = (
-    <PressableScale scaleTo={0.98} onPress={openSettings} accessibilityLabel="Settings" style={styles.settingsRow}>
-      <View style={styles.rowIcon}>
-        <Icon name="settings-outline" size={18} color={colors.muted} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.rowTitle}>Settings</Text>
-        <Text style={styles.note} numberOfLines={1}>
-          Sync, appearance, backups
-        </Text>
-      </View>
-      <Icon name="chevron-forward" size={16} color={colors.faint} />
-    </PressableScale>
-  );
+
   const waiting = sync.role === 'owner' && sync.requests.length > 0 && (
     <View style={styles.waiting}>
       <View style={styles.waitingIcon}>
@@ -148,7 +123,7 @@ export default function ProfileScreen() {
       </PressableScale>
     </View>
   );
-  const linked = byEmail && !prefs.me?.[account];
+  const linked = byEmail && !picked;
   const won = career?.history.filter((h) => h.won === true).length ?? 0;
 
   // The top of the page, on the flood: me standing there (or my initials in a glass ring), the name huge, a few facts as pills, my runs as
@@ -230,7 +205,6 @@ export default function ProfileScreen() {
           <Text style={[styles.tileHuge, desk && { fontSize: 64, lineHeight: 70 }]} numberOfLines={1} adjustsFontSizeToFit>
             {fmt(average)}
           </Text>
-          <Text style={styles.tileFoot}>runs per dismissal</Text>
           {/* A capsule for each recent innings in my side's colour (a fifty gold, a duck red) and my average as a dashed
               rule, like the Runs tile on Home. */}
           {innings.length > 1 && (
@@ -247,7 +221,6 @@ export default function ProfileScreen() {
           <View style={styles.tile}>
             <Text style={styles.tileLabel}>Strike rate</Text>
             <Text style={styles.tileBig}>{fmt(strikeRate(career), 0)}</Text>
-            <Text style={styles.tileFoot}>runs per 100 balls</Text>
           </View>
           <View style={styles.tile}>
             <Text style={styles.tileLabel}>Highest</Text>
@@ -255,25 +228,21 @@ export default function ProfileScreen() {
               {career.batting.highest}
               {career.batting.highestNotOut ? '*' : ''}
             </Text>
-            <Text style={styles.tileFoot}>runs</Text>
           </View>
         </View>
       </View>
       <View style={[styles.tile, styles.tileWide]}>
         {[
-          ['Best bowling', bestFigures(career), 'wickets/runs', colors.danger],
-          ['Economy', fmt(economy(career), 2), 'runs an over', colors.text],
-          ['Catches', String(career.fielding.catches), 'taken', colors.text],
-        ].map(([label, value, unit, col], i) => (
-          <View key={label} style={[{ flex: 1, minWidth: 0, gap: 2 }, i > 0 && styles.tileSplit]} accessibilityLabel={`${label}: ${value} ${unit}`}>
+          ['Best bowling', bestFigures(career)],
+          ['Economy', fmt(economy(career), 2)],
+          ['Catches', String(career.fielding.catches)],
+        ].map(([label, value], i) => (
+          <View key={label} style={[{ flex: 1, minWidth: 0, gap: 2 }, i > 0 && styles.tileSplit]} accessibilityLabel={`${label}: ${value}`}>
             <Text style={styles.tileLabel} numberOfLines={1}>
               {label}
             </Text>
-            <Text style={[styles.tileMid, { color: col }]} numberOfLines={1} adjustsFontSizeToFit>
+            <Text style={styles.tileMid} numberOfLines={1} adjustsFontSizeToFit>
               {value}
-            </Text>
-            <Text style={styles.tileFoot} numberOfLines={1}>
-              {unit}
             </Text>
           </View>
         ))}
@@ -356,7 +325,6 @@ export default function ProfileScreen() {
       <View style={{ gap: space.md }}>
         {waiting || null}
         {accountCard}
-        {settingsRow}
       </View>
     </View>
   );
@@ -440,9 +408,6 @@ const styles = StyleSheet.create({
   account: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   accountName: { color: colors.text, fontSize: 17, ...font.semibold },
   rule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  settingsRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface, borderRadius: 22, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 64 },
-  rowIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.inset, alignItems: 'center', justifyContent: 'center' },
-  rowTitle: { color: colors.text, fontSize: 17, ...font.semibold },
   waiting: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 56, paddingVertical: 6, paddingLeft: space.md, paddingRight: 6, borderRadius: 22, backgroundColor: colors.goldDim },
   waitingIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
   waitingButton: { flexDirection: 'row', alignItems: 'center', gap: 6, height: 40, paddingHorizontal: space.lg, borderRadius: radius.pill, backgroundColor: colors.text },
@@ -490,7 +455,6 @@ const styles = StyleSheet.create({
   tileHuge: { color: colors.text, fontSize: 56, lineHeight: 62, ...font.heavy, letterSpacing: -2.2, ...type.num, marginTop: 4 },
   tileBig: { color: colors.text, fontSize: 32, lineHeight: 38, ...font.heavy, letterSpacing: -1, ...type.num },
   tileMid: { color: colors.text, fontSize: 26, lineHeight: 32, ...font.heavy, letterSpacing: -0.8, ...type.num },
-  tileFoot: { color: colors.faint, fontSize: 12, ...font.medium },
   spark: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'flex-end', gap: 3, marginTop: space.md },
   sparkBar: { flex: 1, borderRadius: 999, minWidth: 4 },
 });
