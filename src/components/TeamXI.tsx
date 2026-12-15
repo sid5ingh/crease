@@ -40,8 +40,9 @@ type Placed = { p: XIPick; x: number; y: number; at: 'bowler' | 'keeper' | 'fiel
 function place(xi: XIPick[]): Placed[] {
   const left = [...xi].sort((a, b) => b.rating - a.rating);
   const take = (p?: XIPick) => (p ? left.splice(left.indexOf(p), 1)[0] : undefined);
-  const bowler = take(left.find((p) => p.role === 'bowl') ?? left.find((p) => p.role === 'ar'));
+  // The gloves first, so a keeper who also bowls is never sent to the bowling end instead.
   const keeper = take(left.find((p) => p.keeper) ?? [...left].reverse().find((p) => p.role === 'bat'));
+  const bowler = take(left.find((p) => p.role === 'bowl') ?? left.find((p) => p.role === 'ar'));
   const out: Placed[] = [];
   if (bowler) out.push({ p: bowler, ...BOWLER, at: 'bowler' });
   if (keeper) out.push({ p: keeper, ...KEEPER, at: 'keeper' });

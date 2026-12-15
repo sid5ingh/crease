@@ -55,7 +55,7 @@ const statsOf = (c: Career, board: Board): [short: string, long: string, value: 
   board === 'batting'
     ? [
         ['Avg', 'Average', fmt(battingAverage(c))],
-        ['SR', 'Strike rate', fmt(strikeRate(c))],
+        ['SR', 'Strike rate', fmt(strikeRate(c), 0)],
         ['HS', 'Best score', `${c.batting.highest}${c.batting.highestNotOut ? '*' : ''}`],
       ]
     : board === 'bowling'
@@ -195,7 +195,7 @@ const COLS: Record<Board, Col[]> = {
     { key: 'inn', label: 'Inn', value: (c) => c.batting.innings, sort: (c) => c.batting.innings, laptop: true },
     { key: 'runs', label: 'Runs', value: (c) => c.batting.runs, sort: (c) => c.batting.runs },
     { key: 'avg', label: 'Avg', value: (c) => fmt(battingAverage(c)), sort: (c) => num(battingAverage(c)) },
-    { key: 'sr', label: 'SR', value: (c) => fmt(strikeRate(c)), sort: (c) => num(strikeRate(c)) },
+    { key: 'sr', label: 'SR', value: (c) => fmt(strikeRate(c), 0), sort: (c) => num(strikeRate(c)) },
     { key: 'hs', label: 'HS', value: (c) => `${c.batting.highest}${c.batting.highestNotOut ? '*' : ''}`, sort: (c) => c.batting.highest },
     { key: '50', label: '50s', value: (c) => c.batting.fifties, sort: (c) => c.batting.fifties, laptop: true },
     { key: '4s', label: '4s', value: (c) => c.batting.fours, sort: (c) => c.batting.fours },
@@ -293,7 +293,7 @@ function Table({ rows, board, desk }: { rows: { c: Career; rank: number }[]; boa
 
 export default function Players() {
   const access = useAccess();
-  const { matches } = useMatches();
+  const { matches, ready } = useMatches();
   const [board, setBoard] = useState<Board>('batting');
   const [query, setQuery] = useState('');
   const { squad } = useSquad();
@@ -328,7 +328,9 @@ export default function Players() {
     ? `${leader.name} leads with ${mainOf(leader, board)} ${mainOf(leader, board) === 1 ? unit.replace(/s$/, '') : unit}`
     : careers.length
       ? `No ${BOARDS[board].noun} here yet`
-      : 'No stats yet';
+      : ready
+        ? 'No stats yet'
+        : ' ';
 
   const boards = (
     <Segmented
@@ -381,7 +383,8 @@ export default function Players() {
       )}
     </View>
   );
-  const empty = list.length === 0 && (
+  // Until the saved matches have loaded, nothing: an empty state would only flash.
+  const empty = ready && list.length === 0 && (
     <View style={styles.empty}>
       <Text style={styles.emptyBig}>{careers.length ? 'Nobody found' : 'No stats yet'}</Text>
       <Text style={styles.emptyBody}>
@@ -399,11 +402,14 @@ export default function Players() {
   // Batting/Bowling/Fielding picker above it. Once a chip narrows the list, it shows everyone left, ranked from 1.
   const top = (year === null ? careers : allCareers).filter((c) => BOARDS[board].has(c)).sort(BOARDS[board].sort);
   const topLeader = top[0];
+  // The podium right under it names the leader and their figure, so the line only says what the board covers.
   const topHeadline = topLeader
-    ? `${topLeader.name} leads with ${mainOf(topLeader, board)} ${mainOf(topLeader, board) === 1 ? unit.replace(/s$/, '') : unit}`
+    ? `${BOARDS[board].most} · every season`
     : allCareers.length
       ? `No ${BOARDS[board].noun} here yet`
-      : 'No stats yet';
+      : ready
+        ? 'No stats yet'
+        : ' ';
   const narrowed = teamNow !== null || year !== null;
   const phoneList = searching || narrowed ? list : list.slice(3);
   const phoneLabel = searching ? 'Found' : 'Leaderboard';
@@ -426,7 +432,7 @@ export default function Players() {
                 <StatsNav onTint />
               </View>
               <View style={{ height: space.lg }} />
-              <WideHead onTint title="Stats" sub={`${headline} · ${sub}`} right={<GlassButton icon="people-outline" label="The squad" onPress={() => router.push('/squad')} />} />
+              <WideHead onTint title="Stats" sub={leader ? sub : `${headline} · ${sub}`} right={<GlassButton icon="people-outline" label="The squad" onPress={() => router.push('/squad')} />} />
             </FloodZone>
             <View style={[styles.filters, { marginTop: AFTER_FLOOD }]}>
               <View style={{ width: 320 }}>{boards}</View>

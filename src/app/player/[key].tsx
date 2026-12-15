@@ -3,7 +3,6 @@ import { StumpsScreen } from '../../components/ErrorBoundary.tsx';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Platform, ScrollView, StyleSheet, Text, View, type ScrollViewInstance } from 'react-native';
-import Svg, { Circle } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlayerAvatar, PlayerFigure } from '../../components/Avatar.tsx';
 import { Card, IconButton, MetaPill, PageToneProvider, PressableScale, Screen, Segmented, SectionLabel, StatRow, useToast, inYear, matchYears, YearChips } from '../../components/ui.tsx';
@@ -165,43 +164,6 @@ const HOW: Record<WicketKind, string> = {
 // ─── Drawings ─────────────────────────────────────────────────────────────────
 
 type Part = { label: string; value: number; color: string };
-
-/** A ring of parts (a donut), or one part over a faint track (a progress ring). Children sit in the middle. */
-function Ring({ parts, size = 120, stroke = 14, round, children }: { parts: Part[]; size?: number; stroke?: number; round?: boolean; children?: ReactNode }) {
-  const r = (size - stroke) / 2;
-  const C = 2 * Math.PI * r;
-  const shown = parts.filter((p) => p.value > 0);
-  const total = round ? 1 : shown.reduce((n, p) => n + p.value, 0) || 1;
-  const gap = shown.length > 1 ? 3 : 0;
-  let at = 0;
-  return (
-    <View style={{ width: size, height: size }}>
-      <Svg width={size} height={size} style={{ transform: [{ rotate: '-90deg' }] }}>
-        <Circle cx={size / 2} cy={size / 2} r={r} stroke={ink(0.08)} strokeWidth={stroke} fill="none" />
-        {shown.map((p) => {
-          const len = (Math.min(p.value, total) / total) * C;
-          const el = (
-            <Circle
-              key={p.label}
-              cx={size / 2}
-              cy={size / 2}
-              r={r}
-              stroke={p.color}
-              strokeWidth={stroke}
-              fill="none"
-              strokeLinecap={round ? 'round' : 'butt'}
-              strokeDasharray={`${Math.max(0.01, len - gap)} ${C}`}
-              strokeDashoffset={-at}
-            />
-          );
-          at += len;
-          return el;
-        })}
-      </Svg>
-      <View style={[StyleSheet.absoluteFill, styles.center]}>{children}</View>
-    </View>
-  );
-}
 
 /**
  * One bar split into its parts, as Screen Time draws a day: each part its own rounded segment with a hairline gap, in
@@ -583,17 +545,8 @@ export default function PlayerProfile() {
               </PressableScale>
             )}
             <View style={styles.bentoCol}>
-              <View style={[styles.tile, styles.ringTile]} accessibilityLabel={`Won ${wins} of ${c.matches} matches`}>
-                <Ring parts={[{ label: 'Won', value: c.matches ? wins / c.matches : 0, color: mark }]} size={54} stroke={7} round>
-                  <Text style={styles.ringSmall}>{pct(wins, c.matches)}%</Text>
-                </Ring>
-                <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={styles.tileLabel}>Won</Text>
-                  <Text style={styles.ringFoot} numberOfLines={1}>
-                    {wins}/{c.matches}
-                  </Text>
-                </View>
-              </View>
+              {/* Wins are in the strip above; the win rate is what this tile adds. */}
+              <Tile label="Win rate" value={`${pct(wins, c.matches)}%`} />
               {c.bowling.balls > 0 ? (
                 <PressableScale scaleTo={0.98} wrapStyle={{ flex: 1 }} onPress={() => setTab('bowling')} accessibilityLabel={`${c.bowling.wickets} wickets, economy ${fmt(economy(c), 2)}. Open bowling`} style={[styles.tile, { flex: 1 }]}>
                   <View style={styles.tileHead}>
@@ -628,9 +581,8 @@ export default function PlayerProfile() {
             </View>
             {rated.form !== null && (
               <View style={styles.formScore} accessibilityLabel={`Form rating ${rated.form.toFixed(1)} out of 10`}>
-                <Ring parts={[{ label: 'Form', value: rated.form / 10, color: rated.form >= 8 ? colors.gold : mark }]} size={48} stroke={6} round>
-                  <Text style={styles.ringTiny}>{rated.form.toFixed(1)}</Text>
-                </Ring>
+                <Text style={[styles.formRating, rated.form >= 8 && { color: colors.gold }]}>{rated.form.toFixed(1)}</Text>
+                <Text style={styles.miniLabel}>Rating</Text>
               </View>
             )}
           </View>
@@ -726,8 +678,8 @@ export default function PlayerProfile() {
               </PressableScale>
             )}
             {[
-              { title: nemesis ? 'Also gets them out' : `Gets ${firstName} out`, list: nemesis ? nemeses.slice(1) : nemeses, who: (d: Matchup) => d.bowler, icon: 'warning' as const, col: colors.danger },
-              { title: `${firstName} gets out`, list: bunnies, who: (d: Matchup) => d.batter, icon: 'flame' as const, col: markInk },
+              { title: nemesis ? `Others who get ${firstName} out` : `Who gets ${firstName} out`, list: nemesis ? nemeses.slice(1) : nemeses, who: (d: Matchup) => d.bowler, icon: 'warning' as const, col: colors.danger },
+              { title: `Who ${firstName} gets out`, list: bunnies, who: (d: Matchup) => d.batter, icon: 'flame' as const, col: markInk },
             ]
               .filter((g) => g.list.length > 0)
               .map((g) => (
@@ -771,9 +723,7 @@ export default function PlayerProfile() {
               </Text>
             </View>
             <View accessibilityLabel={`Strike rate ${fmt(sr, 0)}`} style={{ alignItems: 'center', gap: 6 }}>
-              <Ring parts={[{ label: 'Strike rate', value: Math.min(1, (sr ?? 0) / 200), color: mark }]} size={104} stroke={11} round>
-                <Text style={styles.ringMid}>{fmt(sr, 0)}</Text>
-              </Ring>
+              <Text style={styles.srBig}>{fmt(sr, 0)}</Text>
               <Text style={styles.miniLabel}>Strike rate</Text>
             </View>
           </View>
@@ -1181,7 +1131,6 @@ const longestWord = (name: string) => Math.max(...name.split(/\s+/).map((w) => w
 const styles = StyleSheet.create({
   plainBar: { flexDirection: 'row', paddingHorizontal: space.lg, paddingVertical: space.sm },
   missing: { color: colors.muted, textAlign: 'center', marginTop: space.xxl, fontSize: 15, ...font.medium },
-  center: { alignItems: 'center', justifyContent: 'center' },
 
   // The flood: white type on their side's colour.
   heroBare: { gap: space.xl, paddingBottom: space.sm },
@@ -1218,11 +1167,8 @@ const styles = StyleSheet.create({
   tileHuge: { color: colors.text, fontSize: 64, lineHeight: 70, ...font.heavy, letterSpacing: -2.6, ...type.num, marginTop: 2 },
   tileBig: { color: colors.text, fontSize: 30, lineHeight: 36, ...font.heavy, letterSpacing: -1, ...type.num },
   tileFoot: { color: colors.faint, fontSize: 13, ...font.medium },
-  ringTile: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: space.md },
-  ringSmall: { color: colors.text, fontSize: 13, ...font.heavy, letterSpacing: -0.4, ...type.num },
-  ringTiny: { color: colors.text, fontSize: 13, ...font.heavy, ...type.num },
-  ringMid: { color: colors.text, fontSize: 30, lineHeight: 34, ...font.heavy, letterSpacing: -1, ...type.num },
-  ringFoot: { color: colors.text, fontSize: 20, ...font.bold, ...type.num, marginTop: 2 },
+  formRating: { color: colors.text, fontSize: 28, lineHeight: 32, ...font.heavy, letterSpacing: -0.8, ...type.num, textAlign: 'center' },
+  srBig: { color: colors.text, fontSize: 44, lineHeight: 48, ...font.heavy, letterSpacing: -1.5, ...type.num },
   miniPair: { flexDirection: 'row', gap: space.xl },
   miniValue: { color: colors.text, fontSize: 20, ...font.heavy, letterSpacing: -0.5, ...type.num },
   miniLabel: { color: colors.faint, fontSize: 12, ...font.medium },
@@ -1230,7 +1176,6 @@ const styles = StyleSheet.create({
   // Cards: a surface with a drawing in it.
   card: { backgroundColor: colors.surface, borderRadius: 24, padding: space.lg },
   cardHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  cardBig: { color: colors.text, fontSize: 34, lineHeight: 40, ...font.heavy, letterSpacing: -1.2, ...type.num },
   cardUnit: { color: colors.faint, fontSize: 17, ...font.bold, letterSpacing: 0 },
   cardFoot: { marginTop: space.md, paddingTop: space.md, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
   footStat: { color: colors.muted, fontSize: 13, ...font.medium },

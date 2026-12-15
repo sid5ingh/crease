@@ -1,4 +1,5 @@
 import { matchState, oversText } from './engine.ts';
+import { displayName, norm, setAliases } from './aliases.ts';
 import type { Match, Team } from './types.ts';
 
 // Career numbers across every saved match. A player is the same person when the team name and player name
@@ -36,23 +37,7 @@ export type Career = {
   history: MatchLine[];
 };
 
-const squash = (s: string) => s.trim().replace(/\s+/g, ' ').toLowerCase();
-
-/** Players who now go by a longer name: matches scored under the old one are theirs too. */
-export const RENAMED: Record<string, string> = { chirag: 'Chirag Taneja', rohit: 'Rohit Kumar', ajayvir: 'Ajayvir Singh Ghai' };
-
-/** Renames made in the squad: an old name to the name the player goes by now. */
-let aliases: Record<string, string> = {};
-
-/** A name as the stats know it: trimmed, any case, and an old short name read as the full one. */
-const norm = (s: string) => {
-  const n = squash(s);
-  const now = aliases[n] ?? RENAMED[n];
-  return now ? squash(now) : n;
-};
-
-/** How a name is shown: the full name for a player who was renamed. */
-export const displayName = (s: string) => aliases[squash(s)] ?? RENAMED[squash(s)] ?? s.trim();
+export { displayName, RENAMED } from './aliases.ts';
 
 /** Names the setup screen fills in for blanks: these could be anyone, so they get no career. */
 export const isPlaceholder = (name: string) => /^player \d+$/.test(norm(name));
@@ -61,7 +46,7 @@ let regulars = new Set<string>();
 
 /** The squad's names: their stats follow them across teams (auction sides change every week). */
 export function setRegulars(names: string[], renamed: Record<string, string> = {}) {
-  aliases = Object.fromEntries(Object.entries(renamed).map(([old, now]) => [squash(old), now.trim()]));
+  setAliases(renamed);
   regulars = new Set(names.map(norm).filter(Boolean));
 }
 
@@ -283,7 +268,7 @@ function summaryOf(best: Impact): string {
 
 const asAward = (i: Impact): PlayerOfMatch => ({ id: i.id, key: i.key, name: i.name, team: i.team, summary: summaryOf(i) });
 
-/** Everyone who played a finished match, biggest impact first, with their line: the choices for Man of the Match. */
+/** Everyone who played a finished match, biggest impact first, with their line: the choices for Player of the Match. */
 export function momChoices(match: Match): (PlayerOfMatch & { score: number })[] {
   const played = impacts(match);
   const ids = new Set(played.map((i) => i.id));
@@ -294,7 +279,7 @@ export function momChoices(match: Match): (PlayerOfMatch & { score: number })[] 
 }
 
 /**
- * Man of the Match. One picked by hand stands; otherwise the biggest impact on the winning side, unless someone on
+ * Player of the Match. One picked by hand stands; otherwise the biggest impact on the winning side, unless someone on
  * the losing side did clearly more (half as much again). A tie goes to the biggest impact of all.
  */
 export function playerOfTheMatch(match: Match): PlayerOfMatch | null {
@@ -338,7 +323,7 @@ export type SeriesState = {
   status: string;
   /** Number of the next match to play, or null if the series is over or a match is still being played. */
   next: number | null;
-  /** Man of the Series so far (final once the series is over). */
+  /** Player of the Series so far (final once the series is over). */
   best: { key: string; name: string; team: string; summary: string } | null;
 };
 

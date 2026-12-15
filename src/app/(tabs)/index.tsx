@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Motif } from '../../components/Motif.tsx';
-import { AFTER_FLOOD, Flood, Glass, ScrollEdgeBar, GlassButton, useFloodEdge, FloodZone } from '../../components/Glass.tsx';
+import { AFTER_FLOOD, Flood, Glass, ScrollEdgeBar, useFloodEdge, FloodZone } from '../../components/Glass.tsx';
 import { Columns, Page, useLayout, widePad } from '../../components/layout.tsx';
 import { LinearGradient } from 'expo-linear-gradient';
 import { GrowBar, Pulse, Rise, Ticker } from '../../components/motion.tsx';
@@ -20,10 +20,10 @@ import { useMatchFiles } from '../../store/useMatchFiles.ts';
 import { useAccess, useClubSync } from '../../store/sync.tsx';
 import { PlayerAvatar } from '../../components/Avatar.tsx';
 import { usePrefs } from '../../store/prefs.ts';
-import { colors, font, isDay, ownTeamTheme, radius, space, type, FIELD } from '../../theme.ts';
+import { colors, font, isDay, radius, space, type, FIELD } from '../../theme.ts';
 import { AppMark } from '../../components/AppMark.tsx';
 import { TeamCrest } from '../../components/TeamCrest.tsx';
-import { MatchTicket, SeriesTrack, sideText } from '../../components/HomeX.tsx';
+import { MatchTicket, sideText } from '../../components/HomeX.tsx';
 
 const openMatch = (m: Match, live: boolean) =>
   router.push(live ? { pathname: '/match/[id]', params: { id: m.id } } : { pathname: '/match/[id]/scorecard', params: { id: m.id } });
@@ -69,27 +69,35 @@ function TalkingPoints({ matches }: { matches: Match[] }) {
   if (!streaks.length && !past) return null;
   return (
     <View style={styles.talk}>
-      {streaks.map((x, i) => (
-        <View key={x.text}>
-          {i > 0 && <View style={styles.talkHair} />}
-          <PressableScale
-            scaleTo={0.98}
-            disabled={!x.key}
-            onPress={() => x.key && router.push({ pathname: '/player/[key]', params: { key: x.key } })}
-            accessibilityLabel={x.text}
-            style={styles.talkRow}
-          >
+      {streaks.map((x, i) => {
+        const row = (
+          <>
             {x.icon === 'trophy' ? <TeamCrest name={x.team} size={36} /> : <PlayerAvatar name={x.name} size={36} />}
-            <Text style={styles.talkText} numberOfLines={2}>
+            <Text style={styles.talkText} numberOfLines={3}>
               {x.text}
             </Text>
             <View style={styles.talkCount}>
               <Icon name={x.icon} size={12} color={colors.gold} />
               <Text style={styles.talkCountText}>{x.count}</Text>
             </View>
-          </PressableScale>
-        </View>
-      ))}
+          </>
+        );
+        return (
+          <View key={x.text}>
+            {i > 0 && <View style={styles.talkHair} />}
+            {/* A run shared by two players opens no one page: it's a plain row, not a greyed-out button. */}
+            {x.key ? (
+              <PressableScale scaleTo={0.98} onPress={() => router.push({ pathname: '/player/[key]', params: { key: x.key! } })} accessibilityLabel={x.text} style={styles.talkRow}>
+                {row}
+              </PressableScale>
+            ) : (
+              <View accessible accessibilityLabel={x.text} style={styles.talkRow}>
+                {row}
+              </View>
+            )}
+          </View>
+        );
+      })}
       {past && (
         <>
           {streaks.length > 0 && <View style={styles.talkHair} />}
@@ -301,7 +309,7 @@ function Season({ matches }: { matches: Match[] }) {
   const { runs, wickets, sixes, fours, top, perMatch, bestBowler } = useMemo(() => {
     let r = 0;
     let w = 0;
-    const per: { runs: number; winner: string | null }[] = [];
+    const per: number[] = [];
     for (const m of [...matches].reverse()) {
       let mr = 0;
       const st = matchState(m);
@@ -310,7 +318,7 @@ function Season({ matches }: { matches: Match[] }) {
         w += inn.wickets;
         mr += inn.runs;
       }
-      per.push({ runs: mr, winner: m.teams.find((t) => t.id === st.winner)?.name ?? null });
+      per.push(mr);
     }
     const careers = careerStats(matches);
     const best = [...careers].sort((a, b) => b.batting.runs - a.batting.runs)[0];
@@ -325,7 +333,7 @@ function Season({ matches }: { matches: Match[] }) {
       perMatch: per.slice(-12),
     };
   }, [matches]);
-  const peak = Math.max(1, ...perMatch.map((p) => p.runs));
+  const peak = Math.max(1, ...perMatch);
 
   return (
     <View style={styles.bento}>
@@ -341,39 +349,26 @@ function Season({ matches }: { matches: Match[] }) {
           <Text style={styles.tileFoot}>
             in {matches.length} match{matches.length === 1 ? '' : 'es'}
           </Text>
-          {/* A bar for each match, oldest on the left, in the colour of the side that won it (a tie is gold). */}
-          <View style={styles.spark} accessibilityLabel="Runs in each match, coloured by the winner">
+          {/* A bar for each match, oldest on the left, in the app's one green: the latest full, the rest a step lighter. */}
+          <View style={styles.spark} accessibilityLabel="Runs in each match">
             {perMatch.map((p, i) => (
-              <View key={i} style={[styles.sparkBar, { height: `${Math.max(8, (p.runs / peak) * 100)}%`, backgroundColor: p.winner ? (ownTeamTheme(p.winner)?.accent ?? colors.accent) : colors.gold }]} />
+              <View key={i} style={[styles.sparkBar, { height: `${Math.max(8, (p / peak) * 100)}%`, backgroundColor: colors.accent, opacity: i === perMatch.length - 1 ? 1 : 0.45 }]} />
             ))}
           </View>
         </View>
         <View style={styles.bentoCol}>
           <View style={styles.tile}>
             <Text style={styles.tileLabel}>Wickets</Text>
-            <Text style={[styles.tileBig, { color: colors.danger }]}>{wickets}</Text>
+            <Text style={styles.tileBig}>{wickets}</Text>
           </View>
           <View style={styles.tile}>
             <Text style={styles.tileLabel}>Sixes</Text>
-            <Text style={[styles.tileBig, { color: colors.gold }]}>{sixes}</Text>
+            <Text style={styles.tileBig}>{sixes}</Text>
             <Text style={styles.tileFoot}>and {fours} fours</Text>
           </View>
         </View>
       </View>
-      {/* The awards across the full width, then the season's two leaders side by side, bat and ball. */}
-      <PressableScale scaleTo={0.98} onPress={() => router.push('/awards')} style={[styles.tile, styles.tileWide, styles.tileGold]} accessibilityLabel="Season awards">
-        <Motif kind="rays" color={colors.gold} opacity={0.12} />
-        <View style={styles.rowIcon}>
-          <Icon name="ribbon" size={18} color={colors.gold} />
-        </View>
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Text style={styles.tileLabel}>Season awards</Text>
-          <Text style={styles.rowTitle} numberOfLines={1}>
-            See who leads
-          </Text>
-        </View>
-        <Icon name="chevron-forward" size={16} color={colors.muted} />
-      </PressableScale>
+      {/* The season's two leaders side by side, bat and ball: the awards themselves are on Stats. */}
       <View style={styles.bentoRow}>
         {top && (
           <PressableScale
@@ -391,7 +386,7 @@ function Season({ matches }: { matches: Match[] }) {
             </View>
             <Text style={styles.tileLabel}>Top scorer</Text>
             <Text style={styles.tileName} numberOfLines={1}>
-              {top.name.split(' ')[0]} <Text style={{ color: colors.gold }}>{top.batting.runs}</Text>
+              {top.name.split(' ')[0]} <Text style={{ color: colors.accentInk }}>{top.batting.runs}</Text>
             </Text>
           </PressableScale>
         )}
@@ -406,7 +401,7 @@ function Season({ matches }: { matches: Match[] }) {
             <PlayerAvatar name={bestBowler.name} size={36} />
             <Text style={styles.tileLabel}>Most wickets</Text>
             <Text style={styles.tileName} numberOfLines={1}>
-              {bestBowler.name.split(' ')[0]} <Text style={{ color: colors.danger }}>{bestBowler.bowling.wickets}</Text>
+              {bestBowler.name.split(' ')[0]} <Text style={{ color: colors.accentInk }}>{bestBowler.bowling.wickets}</Text>
             </Text>
           </PressableScale>
         )}
@@ -455,17 +450,17 @@ function SeriesCard({ s }: { s: SeriesState }) {
         </Text>
         {side(order[1])}
       </View>
-      <SeriesTrack series={s} />
+      {/* The score above already says how it stands, so the foot says what's next. */}
       <View style={styles.seriesFoot}>
         <Text style={styles.seriesStatus} numberOfLines={1}>
-          {keepScore(s.status)}
+          {s.next ? `Match ${s.next} next` : keepScore(s.status)}
         </Text>
         {s.best && (
           <View style={styles.seriesBest}>
             <PlayerAvatar name={s.best.name} size={20} />
             <Icon name="star" size={10} color={colors.gold} />
             <Text style={styles.seriesBestText} numberOfLines={1}>
-              {s.best.name.trim().split(/\s+/)[0]}
+              {s.best.name.trim().split(/\s+/)[0]} leads
             </Text>
           </View>
         )}
@@ -516,7 +511,6 @@ function PastSeriesCard({ s }: { s: SeriesState }) {
           )}
         </Text>
       </View>
-      <SeriesTrack series={s} height={6} />
     </PressableScale>
   );
 }
@@ -608,6 +602,9 @@ function Results({ done, wide, onMore }: { done: Match[]; wide: boolean; onMore:
     return [...seen.entries()];
   }, [done]);
   const seriesCount = done.filter((m) => m.series).length;
+  // A chip that would pick every match is no filter at all (the two usual sides play in every match), so it isn't shown.
+  const narrowing = teams.filter(([, t]) => t.count < done.length);
+  const seriesNarrows = seriesCount > 0 && seriesCount < done.length;
   const shown = useMemo(
     () =>
       filter === 'all'
@@ -649,13 +646,13 @@ function Results({ done, wide, onMore }: { done: Match[]; wide: boolean; onMore:
   return (
     <FadeIn delay={240}>
       <SectionLabel sub="this season">Results</SectionLabel>
-      {(teams.length > 1 || seriesCount > 0) && (
+      {(narrowing.length > 0 || seriesNarrows) && (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.chipScroll} contentContainerStyle={styles.chips}>
           <Chip label="All" count={done.length} selected={filter === 'all'} onPress={() => pick('all')} />
-          {teams.map(([key, t]) => (
+          {narrowing.map(([key, t]) => (
             <Chip key={key} label={t.name} count={t.count} selected={filter === key} onPress={() => pick(key)} />
           ))}
-          {seriesCount > 0 && <Chip label="Series" icon="trophy-outline" count={seriesCount} selected={filter === 'series'} onPress={() => pick('series')} />}
+          {seriesNarrows && <Chip label="Series" icon="trophy-outline" count={seriesCount} selected={filter === 'series'} onPress={() => pick('series')} />}
         </ScrollView>
       )}
       {shown.length === 0 ? (
@@ -766,14 +763,12 @@ export default function Home() {
   const floodTint = FIELD;
   const lastSeries = matches[0]?.series ? series.find((x) => x.id === matches[0].series!.id) : undefined;
   const pieces = {
-    // The brand and Settings on a small bar; the page's title is the greeting, with how things stand under it.
+    // The brand on a small bar (Settings lives on Me); the page's title is the greeting, with how things stand under it.
     header: (
       <View style={styles.head}>
         <View style={styles.topBar}>
           <AppMark size={30} />
           <Text style={styles.wordmark}>Crease</Text>
-          <View style={{ flex: 1 }} />
-          <GlassButton icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />
         </View>
         <BigTitle onTint title={greeting()} sub={standing} />
       </View>
@@ -804,7 +799,7 @@ export default function Home() {
             <SignInHero />
           ) : live[0] ? (
             <LiveHero bare match={live[0]} />
-          ) : matches.length === 0 ? (
+          ) : !ready ? null : matches.length === 0 ? (
             <PosterHero />
           ) : access.score ? (
             <FixtureHero last={matches[0]} series={lastSeries} />
@@ -978,7 +973,6 @@ export default function Home() {
         y={scrollY}
         from={140}
         title="Crease"
-        right={<IconButton icon="settings-outline" label="Settings" onPress={() => router.push('/settings')} />}
       />
       {menus}
     </Screen>
@@ -1068,7 +1062,6 @@ const styles = StyleSheet.create({
   liveFill: { height: 4, borderRadius: 2, backgroundColor: '#FFFFFF' },
   heroLine: { color: '#FFFFFF', ...font.semibold, fontSize: 15, lineHeight: 20 },
 
-  poster: { borderRadius: 28, padding: space.xl, overflow: 'hidden' },
   posterTitle: { ...font.heavy, fontSize: 40, lineHeight: 44, letterSpacing: -1, color: '#FFFFFF' },
   posterBody: { color: 'rgba(255,255,255,0.8)', fontSize: 17, ...font.medium, lineHeight: 23, maxWidth: 320 },
 
@@ -1077,8 +1070,6 @@ const styles = StyleSheet.create({
   bentoCol: { flex: 1, gap: space.sm },
   tile: { backgroundColor: colors.surface, borderRadius: 24, padding: space.lg, gap: 6, justifyContent: 'center' },
   tileTall: { flex: 1.25, minHeight: 216, justifyContent: 'flex-start' },
-  tileWide: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  tileGold: { backgroundColor: colors.goldDim, overflow: 'hidden' },
   tileHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   tileLabel: { color: colors.muted, fontSize: 13, ...font.semibold },
   tileHuge: { color: colors.text, fontSize: 52, lineHeight: 58, ...font.heavy, letterSpacing: -2, ...type.num, marginTop: 4 },
@@ -1088,13 +1079,6 @@ const styles = StyleSheet.create({
   spark: { flex: 1, minHeight: 56, flexDirection: 'row', alignItems: 'flex-end', gap: 3, marginTop: space.md },
   // Data in the label colour, not the tint: green is kept for what you can tap.
   sparkBar: { flex: 1, borderRadius: 999, minWidth: 4 },
-  // A grouped list: rows in one card, a hairline between them.
-  group: { backgroundColor: colors.surface, borderRadius: radius.xl, overflow: 'hidden' },
-  groupRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: 64 },
-  hair: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: 72 },
-  rowIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.goldDim, alignItems: 'center', justifyContent: 'center' },
-  rowTitle: { color: colors.text, fontSize: 17, ...font.semibold },
-  rowSub: { color: colors.muted, fontSize: 13, ...font.regular, marginTop: 1 },
   topCrown: { position: 'absolute', right: -4, bottom: -2, width: 18, height: 18, borderRadius: 9, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 
   series: { gap: space.md, backgroundColor: colors.surface, borderRadius: 24, padding: space.lg, overflow: 'hidden' },

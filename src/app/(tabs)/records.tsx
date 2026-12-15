@@ -6,7 +6,7 @@ import { Animated, Platform, ScrollView, StyleSheet, Text, View } from 'react-na
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlayerAvatar } from '../../components/Avatar.tsx';
 import { BallChip, BigTitle, Card, Chip, FadeIn, inYear, matchYears, MetaPill, PressableScale, Screen, Sheet, StatRow, useToast } from '../../components/ui.tsx';
-import { Rise, Tug } from '../../components/motion.tsx';
+import { Rise } from '../../components/motion.tsx';
 import { AFTER_FLOOD, Flood, Glass, ScrollEdgeBar, useFloodEdge, FloodZone, HeroCard } from '../../components/Glass.tsx';
 import { FaceOff } from '../../components/FaceOff.tsx';
 import { CategoryTabs } from '../../components/HonoursBoard.tsx';
@@ -307,8 +307,6 @@ export default function Records() {
     return () => scrollY.removeListener(id);
   }, [scrollY, tabsY, edge]);
 
-  const hs = r.highScores[0];
-  const standing = !matches.length ? 'No records yet' : hs ? `${hs.name}’s ${hs.runs}${hs.notOut ? '*' : ''} tops the book` : `${plural(matches.length, 'match', 'matches')} of records`;
 
   const batDefs: Def[] = [
     { key: 'runs', label: 'Most runs', icon: 'trending-up', items: r.mostRuns.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
@@ -332,7 +330,7 @@ export default function Records() {
       icon: 'timer',
       items: r.fastestFifties.map((x) => ({ title: x.name, sub: `went on to ${x.runs}${x.notOut ? '*' : ''} off ${x.balls} v ${x.vs} · ${day(x.date)}`, value: -x.at, display: String(x.at), unit: ' balls', avatar: x.name, onPress: openPlayer(x.key) })),
     },
-    { key: 's50', label: 'Slowest 50', icon: 'time-outline', items: r.slowestFifties.map((x) => ({ title: x.name, sub: `went on to ${x.runs}${x.notOut ? '*' : ''} off ${x.balls} v ${x.vs} · ${day(x.date)}`, value: x.at, display: String(x.at), unit: ' balls', avatar: x.name, onPress: openPlayer(x.key) })) },
+    { key: 's50', label: 'Slowest 50', icon: 'time-outline', empty: 'Once there are three fifties to compare.', items: (r.slowestFifties.length < 3 ? [] : r.slowestFifties).map((x) => ({ title: x.name, sub: `went on to ${x.runs}${x.notOut ? '*' : ''} off ${x.balls} v ${x.vs} · ${day(x.date)}`, value: x.at, display: String(x.at), unit: ' balls', avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: '50s', label: 'Most fifties', icon: 'ribbon', empty: 'No fifties yet.', items: r.mostFifties.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: 'lost', label: 'Highest score in a losing cause', icon: 'flag-outline', items: r.losingCause.map((x) => ({ title: x.name, sub: `${plural(x.balls, 'ball')} v ${x.vs} · ${day(x.date)}`, value: x.runs, display: `${x.runs}${x.notOut ? '*' : ''}`, avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: 'over', label: 'Most runs in an over', icon: 'flash-outline', items: r.mostInOver.map((x) => ({ title: x.name, sub: `over ${x.over} off ${x.bowler} v ${x.vs} · ${day(x.date)}`, value: x.runs, display: String(x.runs), avatar: x.name, onPress: openPlayer(x.key) })) },
@@ -340,7 +338,7 @@ export default function Records() {
     { key: 'part', label: 'Biggest partnerships', icon: 'people', items: r.partnerships.map((x) => ({ title: x.names, sub: `${plural(x.balls, 'ball')} · ${x.team} v ${x.vs} · ${day(x.date)}`, value: x.runs, display: String(x.runs), onPress: openMatch(x.matchId) })) },
     { key: '6s', label: 'Most sixes', icon: 'rocket', items: r.mostSixes.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
     { key: '4s', label: 'Most fours', icon: 'arrow-forward-circle', items: r.mostFours.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
-    { key: 'mom', label: 'Most Man of the Match awards', icon: 'star', items: r.mostMoM.map((x) => ({ title: x.name, sub: x.team, value: x.count, display: String(x.count), unit: '×', avatar: x.name, onPress: openPlayer(x.key) })) },
+    { key: 'mom', label: 'Most Player of the Match awards', icon: 'star', items: r.mostMoM.map((x) => ({ title: x.name, sub: x.team, value: x.count, display: String(x.count), unit: '×', avatar: x.name, onPress: openPlayer(x.key) })) },
   ];
   const bowlDefs: Def[] = [
     { key: 'wk', label: 'Most wickets', icon: 'trending-up', items: r.mostWickets.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub}`, value: x.count, display: String(x.count), avatar: x.name, onPress: openPlayer(x.key) })) },
@@ -388,6 +386,13 @@ export default function Records() {
       items: r.dearestSpells.map((x) => ({ title: x.name, sub: `${x.wickets}/${x.runs} off ${x.overs} overs v ${x.vs} · ${day(x.date)}`, value: x.runs, display: String(x.runs), unit: ' runs', avatar: x.name, onPress: openPlayer(x.key) })),
     },
   ];
+
+  // The title line names whoever holds the most records (sole holders only), which no tile below says on its own.
+  const holders = new Map<string, number>();
+  for (const d of [...batDefs, ...bowlDefs])
+    if (d.items[0] && d.items[1]?.value !== d.items[0].value) holders.set(d.items[0].title, (holders.get(d.items[0].title) ?? 0) + 1);
+  const [mostHeld] = [...holders].sort((a, b) => b[1] - a[1]);
+  const standing = !matches.length ? 'No records yet' : mostHeld && mostHeld[1] > 1 ? `${mostHeld[0]} holds ${mostHeld[1]} records` : `${plural(matches.length, 'match', 'matches')} of records`;
 
   const tabs = <CategoryTabs<Tab> value={tab} onChange={setTab} options={TABS} />;
   const yearChips =
@@ -517,11 +522,6 @@ export default function Records() {
                     <Text style={styles.h2hBest}>Best {h2h.bestB}</Text>
                   </View>
                 </View>
-                {h2h.played > 0 && (
-                  <View style={styles.tug}>
-                    <Tug edge={(h2h.winsA + 0.001) / (h2h.winsA + h2h.winsB + 0.002)} style={StyleSheet.absoluteFill} leftStyle={styles.tugA} rightStyle={styles.tugB} />
-                  </View>
-                )}
                 <Text style={styles.h2hLead}>
                   {h2h.played ? lead : 'No meetings yet'}
                   {h2h.ties ? ` · ${h2h.ties} drawn or tied` : ''}
@@ -666,11 +666,7 @@ const styles = StyleSheet.create({
   seasonRuns: { color: '#FFFFFF', fontSize: 96, lineHeight: 102, ...font.heavy, letterSpacing: -4, ...type.num },
   seasonLine: { color: 'rgba(255,255,255,0.8)', fontSize: 15, ...font.semibold, ...type.num, marginTop: -2 },
   seasonGlass: { borderRadius: 22, padding: space.lg },
-  actions: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  heroGo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 56, borderRadius: radius.pill, backgroundColor: '#FFFFFF', boxShadow: '0px 10px 30px rgba(0,0,0,0.25)' },
-  heroGoText: { color: '#000000', ...font.semibold, fontSize: 17 },
   barGlass: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  roundGlass: { width: 56, height: 56, borderRadius: 28, alignItems: 'center', justifyContent: 'center' },
   chipScroll: { marginHorizontal: -space.lg, flexGrow: 0 },
   chipRow: { gap: space.sm, paddingHorizontal: space.lg, paddingVertical: 4 },
   tabs: { paddingTop: space.xl, paddingBottom: space.lg },
@@ -726,9 +722,6 @@ const styles = StyleSheet.create({
   h2hBest: { color: 'rgba(255,255,255,0.75)', fontSize: 13, ...font.medium },
   h2hPlayed: { color: '#FFFFFF', ...font.heavy, fontSize: 28, ...type.num },
   h2hLead: { color: '#FFFFFF', ...font.bold, fontSize: 17, textAlign: 'center' },
-  tug: { height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: 'rgba(255,255,255,0.2)', marginTop: space.sm },
-  tugA: { borderRadius: 4, backgroundColor: '#FFFFFF' },
-  tugB: { borderRadius: 4, backgroundColor: 'rgba(255,255,255,0.35)' },
   recentGlass: { borderRadius: 20, paddingHorizontal: space.md },
   recent: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 44, paddingVertical: 4 },
   recentRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.25)' },

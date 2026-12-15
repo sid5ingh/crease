@@ -7,15 +7,14 @@ import { Animated, Platform, ScrollView, StyleSheet, Text, TextInput, View } fro
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlayerAvatar } from '../../components/Avatar.tsx';
 import { AFTER_FLOOD, Flood, Glass, ScrollEdgeBar, useFloodEdge, FloodZone, FloodTintProvider } from '../../components/Glass.tsx';
-import { CountUp, Rise, Tug } from '../../components/motion.tsx';
-import { FormChips, RoleIcon, ROLE_NAME, useSquadByName } from '../../components/TeamsX.tsx';
-import { Stars } from '../../components/Stars.tsx';
+import { CountUp, Rise } from '../../components/motion.tsx';
+import { FormChips, ROLE_NAME, useSquadByName } from '../../components/TeamsX.tsx';
 import { NameSuggestions } from '../../components/NameSuggestions.tsx';
 import { FormBadge } from '../../components/Ratings.tsx';
 import { Columns, Page, useLayout, widePad } from '../../components/layout.tsx';
 import { BigTitle, Button, Card, Chip, FadeIn, PressableScale, Screen, SectionLabel, Segmented, Sheet, useToast, WideHead, type IconName } from '../../components/ui.tsx';
 import { LINEUP_IMAGE, lineupFileName, lineupHtml } from '../../engine/lineup.ts';
-import { DEFAULT_SQUAD, overall } from '../../engine/squad.ts';
+import { DEFAULT_SQUAD } from '../../engine/squad.ts';
 import {
   applyFix,
   evenSides,
@@ -30,7 +29,7 @@ import {
   type SideStrength,
   type Strength,
 } from '../../engine/teams.ts';
-import { allSeries, isPlaceholder, seriesWon } from '../../engine/stats.ts';
+import { isPlaceholder, seriesWon } from '../../engine/stats.ts';
 import { teamProfile } from '../../engine/teamPage.ts';
 import type { Match, Team } from '../../engine/types.ts';
 import { newId, useMatches } from '../../store/matches.tsx';
@@ -220,11 +219,10 @@ function SideCard({
                 </>
               ) : (
                 <>
-                  {(sq || p.form !== null) && (
+                  {/* The role and the bat and ball stars are written out under it, so the row only adds the form. */}
+                  {p.form !== null && (
                     <View style={styles.subRow}>
-                      {sq && <RoleIcon role={sq.role} size={18} />}
-                      {sq && <Stars value={Math.max(1, Math.min(5, Math.round(overall(sq))))} size={11} />}
-                      {p.form !== null && <FormBadge form={p.form} />}
+                      <FormBadge form={p.form} />
                     </View>
                   )}
                   <Text style={styles.playerSub} numberOfLines={2}>
@@ -267,11 +265,10 @@ function SideCard({
   );
 }
 
-/** Which of two whole squads is stronger, player for player (their average: squads differ in size), and by how much. */
-function verdict(names: [string, string], a: SideStrength, b: SideStrength): string {
+/** The gap between two whole squads, player for player (their average: squads differ in size). Who leads is the page title's job. */
+function verdict(a: SideStrength, b: SideStrength): string {
   const d = Math.round(Math.abs(a.power - b.power) * 10) / 10;
-  if (d < 0.2) return 'Dead level on form, player for player';
-  return `${a.power > b.power ? names[0] : names[1]} ${d < 0.6 ? 'just ahead' : 'stronger'} by ${d.toFixed(1)} a player`;
+  return d < 0.2 ? 'Nothing in it, player for player' : `${d.toFixed(1)} a player between them`;
 }
 
 /** The same verdict, short enough for the page's big title: "Royals just ahead on form". */
@@ -304,7 +301,6 @@ function TeamDoors({ table }: { table: Map<string, Strength> }) {
         const t = teamProfile(matches, team.name);
         const power = sideStrength(team.players.filter((p) => !p.common).map((p) => strengthOf(table, p.name))).power;
         const form = recentResults(matches, team.name);
-        const series = allSeries(matches).filter((x) => x.teams.some((n) => n.trim().toLowerCase() === team.name.trim().toLowerCase()));
         const titles = seriesWon(matches, team.name);
         return (
           <Rise key={team.id} index={i} step={110} style={{ flex: 1, minWidth: 0 }}>
@@ -335,7 +331,7 @@ function TeamDoors({ table }: { table: Map<string, Strength> }) {
                 <Text style={styles.doorRecord} numberOfLines={1}>
                   {t.played ? `${t.played} played · ${t.won}W ${t.lost}L` : 'No matches yet'}
                 </Text>
-                {series.length > 0 && (
+                {titles > 0 && (
                   <View style={styles.doorCups} accessibilityLabel={`${titles} series won`}>
                     <Icon name="trophy" size={13} color="#FFFFFF" />
                     <Text style={styles.doorCupsText}>{titles} series won</Text>
@@ -356,14 +352,11 @@ function TeamDoors({ table }: { table: Map<string, Strength> }) {
   );
 }
 
-/** The comparison as a tug of war: whose squad is stronger, and the sentence that says it. */
+/** The two squads' strength side by side, and the gap between them in a sentence. */
 function CompareCard({ a, b }: { a: { name: string; s: SideStrength }; b: { name: string; s: SideStrength } }) {
-  const total = a.s.power + b.s.power || 1;
-  const ta = tintOf(a.name, 0);
-  const tb = tintOf(b.name, 1);
   return (
     <Card style={styles.compare}>
-      <Text style={styles.verdict}>{verdict([a.name, b.name], a.s, b.s)}</Text>
+      <Text style={styles.verdict}>{verdict(a.s, b.s)}</Text>
       <View style={styles.compareRow}>
         {[a, b].map((x, i) => (
           <View key={x.name} style={[styles.compareSide, i === 1 && { alignItems: 'flex-end' }]}>
@@ -374,7 +367,6 @@ function CompareCard({ a, b }: { a: { name: string; s: SideStrength }; b: { name
           </View>
         ))}
       </View>
-      <Tug edge={a.s.power / total} style={styles.tug} leftStyle={[styles.tugSide, { backgroundColor: ta, borderTopLeftRadius: 5, borderBottomLeftRadius: 5 }]} rightStyle={[styles.tugSide, { backgroundColor: tb, borderTopRightRadius: 5, borderBottomRightRadius: 5 }]} />
       <Text style={styles.compareHint}>Strength out of 10, averaged per player</Text>
     </Card>
   );
@@ -821,12 +813,6 @@ function RecommendView({ table }: { table: Map<string, Strength> }) {
                   </View>
                 ))}
               </View>
-              <Tug
-                edge={strength[0].total / (strength[0].total + strength[1].total || 1)}
-                style={styles.tug}
-                leftStyle={[styles.tugSide, { backgroundColor: tintOf(names[0], 0), borderTopLeftRadius: 5, borderBottomLeftRadius: 5 }]}
-                rightStyle={[styles.tugSide, { backgroundColor: tintOf(names[1], 1), borderTopRightRadius: 5, borderBottomRightRadius: 5 }]}
-              />
               <Text style={styles.hint}>
                 {apart < 0.5
                   ? edited
@@ -963,8 +949,8 @@ function RecommendView({ table }: { table: Map<string, Strength> }) {
   );
 }
 
-const TOOLS: { value: 'strength' | 'recommend'; label: string; line: string }[] = [
-  { value: 'strength', label: 'Strength', line: 'Compare the two squads, player for player.' },
+const TOOLS: { value: 'strength' | 'recommend'; label: string; line?: string }[] = [
+  { value: 'strength', label: 'Strength' },
   { value: 'recommend', label: 'Recommend', line: 'Balanced sides for the next match, from whoever turns up.' },
 ];
 
@@ -973,7 +959,7 @@ function ToolBar({ view, onChange, top }: { view: 'strength' | 'recommend'; onCh
   return (
     <View style={[styles.tools, top !== undefined && { marginTop: top }]}>
       <Segmented options={TOOLS.map(({ value, label }) => ({ value, label }))} value={view} onChange={onChange} />
-      <Text style={styles.toolLine}>{TOOLS.find((t) => t.value === view)?.line}</Text>
+      {TOOLS.find((t) => t.value === view)?.line ? <Text style={styles.toolLine}>{TOOLS.find((t) => t.value === view)?.line}</Text> : null}
     </View>
   );
 }
@@ -1053,7 +1039,7 @@ export default function TeamsScreen() {
           <Page>
             {/* The title and the two sides' doors sit on the colour, as on a phone; the flood fades out under them. */}
             <FloodZone tint={FIELD} onLayout={edge.onLayout}>
-              <WideHead onTint title="Teams" sub={a && b ? `${standing}. The two sides, how strong they are, and fair teams for the next match` : 'Strength and fair sides'} />
+              <WideHead onTint title="Teams" sub={a && b ? standing : 'Strength and fair sides'} />
               <TeamDoors table={table} />
             </FloodZone>
             <View style={{ gap: space.lg, marginTop: space.lg }}>{body}</View>
@@ -1128,8 +1114,6 @@ const styles = StyleSheet.create({
   compare: { gap: space.md, borderRadius: 24 },
   compareRow: { flexDirection: 'row', justifyContent: 'space-between', gap: space.md },
   compareHint: { color: colors.faint, fontSize: 13, ...font.regular },
-  tug: { height: 10 },
-  tugSide: { height: 10 },
   compareSide: { flex: 1, minWidth: 0 },
   comparePower: { ...font.heavy, fontSize: 52, lineHeight: 56, letterSpacing: -2, ...type.num },
   compareName: { color: colors.muted, fontSize: 15, ...font.semibold },

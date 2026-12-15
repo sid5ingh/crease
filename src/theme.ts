@@ -32,7 +32,7 @@ const DARK = {
   /** System Cyan: data only (a chart's second series). */
   cyan: '#64D2FF',
   cyanDim: 'rgba(100,210,255,0.16)',
-  /** System Yellow: honours (trophies, medals, Man of the Match, records). */
+  /** System Yellow: honours (trophies, medals, Player of the Match, records). */
   gold: '#FFD60A',
   goldDim: 'rgba(255,214,10,0.16)',
   /** System Red, accessible: wickets, the live dot, deleting. */
@@ -113,7 +113,7 @@ export const hero = {
   inset: colors.inset,
 };
 
-/** A card set inside a card (the score boxes, the Man of the Match): the raised grouped colour, no blur. */
+/** A card set inside a card (the score boxes, the Player of the Match): the raised grouped colour, no blur. */
 export const glass = { backgroundColor: colors.surfaceHi, borderWidth: 0 } as object;
 
 /** Grouped cards sit flat on the page, with no outline or shadow. */

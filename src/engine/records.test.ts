@@ -15,7 +15,7 @@ test('the record book from the sample season', () => {
   assert.ok(r.bestBowling[0].wickets >= r.bestBowling[4].wickets);
   assert.ok(r.partnerships[0].runs > 0 && r.partnerships[0].names.includes('&'));
   assert.ok(r.highestTotals[0].runs >= r.lowestTotals[0].runs);
-  assert.equal(r.mostMoM.reduce((n, x) => n + x.count, 0), 6, 'one Man of the Match per finished game');
+  assert.equal(r.mostMoM.reduce((n, x) => n + x.count, 0), 6, 'one Player of the Match per finished game');
 });
 
 test('the bowlers’ records: boundaries conceded, dots, wides and no-balls, the dearest spells', () => {
@@ -82,7 +82,7 @@ test('the verdict leans the right way', () => {
   assert.equal(verdict({ ...base, balls: 12, runs: 8, outs: 2 }).side, 'bowler');
   assert.equal(verdict({ ...base, balls: 20, runs: 22, outs: 1 }).side, 'even');
   const v = verdict({ ...base, balls: 12, runs: 24, outs: 0 });
-  assert.ok(v.edge > 0.5 && v.title.startsWith('Sam'));
+  assert.ok(v.side !== 'bowler' && v.title.startsWith('Sam'));
 });
 
 test('the wider record book adds up', () => {
@@ -96,15 +96,6 @@ test('the wider record book adds up', () => {
   const wins = [...r.biggestWinsByRuns, ...r.biggestWinsByWickets];
   assert.ok(wins.length > 0 && wins.every((w) => w.margin > 0));
   assert.equal(r.summary.runs, matches.flatMap((m) => matchState(m).innings.slice(0, 2)).reduce((n, s) => n + s.runs, 0));
-});
-
-test('the tug of war always leans the way of the verdict', () => {
-  for (const m of matchups(matches)) {
-    const v = verdict(m);
-    if (v.side === 'batter') assert.ok(v.edge >= 0.6, m.id);
-    if (v.side === 'bowler') assert.ok(v.edge <= 0.4, m.id);
-    if (v.side === 'even') assert.ok(v.edge > 0.4 && v.edge < 0.6, m.id);
-  }
 });
 
 test('a rivalry is judged against how the two usually go, and not called on a handful of balls', () => {
@@ -124,7 +115,6 @@ test('a rivalry is judged against how the two usually go, and not called on a ha
   const early = verdict(duel('e', 'sam', 'ben', 3, 0, 1), ctx);
   assert.equal(early.early, true);
   assert.equal(early.side, 'even');
-  assert.ok(early.edge >= 0.42 && early.edge <= 0.58);
   assert.equal(BALLS_TO_CALL, 8);
 });
 

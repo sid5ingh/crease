@@ -20,7 +20,7 @@ import { CountUp, Pulse, PopIn, Rise } from '../../../components/motion.tsx';
 import { BallChip, Button, Card, IconButton, MetaPill, PressableScale, Screen, SectionLabel, Segmented, Sheet, useToast, WideHead } from '../../../components/ui.tsx';
 import { Columns, Page, useLayout } from '../../../components/layout.tsx';
 import { BOWLER_WICKETS, dismissal, fairBalls, matchState, oversText, playerName, replaceOver, retirements, setRetirement, type BatterLine, type BowlerLine, type InningsState, type MatchState } from '../../../engine/engine.ts';
-import { isPlaceholder, keyFor, momChoices, playerOfTheMatch, type PlayerOfMatch } from '../../../engine/stats.ts';
+import { displayName, isPlaceholder, keyFor, momChoices, playerOfTheMatch, type PlayerOfMatch } from '../../../engine/stats.ts';
 import type { BallEvent, Match, Team } from '../../../engine/types.ts';
 import { useMatch, useMatches } from '../../../store/matches.tsx';
 import { useMatchFiles } from '../../../store/useMatchFiles.ts';
@@ -94,9 +94,9 @@ const allOutLeft = (s: InningsState) => Math.max(0, s.battingTeam.players.length
 
 /** A player's name on the card: opens their page, or in edit mode (`onEdit`) the sheet to rename or replace them. */
 function PlayerLink({ match, team, id, style, after, onEdit }: { match: Match; team: Team; id: string; style: StyleProp<TextStyle>; after?: string; onEdit?: (id: string) => void }) {
-  const base = playerName(match, id);
+  // The name the player goes by now, so an old short name ("Chirag") reads as on every other page.
+  const name = displayName(playerName(match, id));
   const marks = `${match.captains?.[team.id] === id ? ' (c)' : ''}${match.keepers?.[team.id] === id ? ' †' : ''}${after ?? ''}`;
-  const name = base;
   if (isPlaceholder(name) && !onEdit)
     return (
       <View style={styles.who}>
@@ -224,7 +224,7 @@ function InningsCard({ match, s, part, fill, onPlayer }: { match: Match; s: Inni
               <View style={[styles.footRow, { alignItems: 'flex-start', paddingBottom: space.md }]}>
                 <Text style={[styles.how, { marginTop: 0 }]}>
                   <Text style={{ color: colors.muted, ...font.semibold }}>{over ? 'Did not bat  ' : 'Yet to bat  '}</Text>
-                  {yetToBat.map((p) => p.name).join(', ')}
+                  {yetToBat.map((p) => displayName(p.name)).join(', ')}
                 </Text>
               </View>
             )}
@@ -306,26 +306,18 @@ function EdgeButton({ icon, label, onPress }: { icon: IconName; label: string; o
 
 /**
  * The result on the sides' colours: who won and how in two tones, both totals facing off with their crests in glass,
- * the facts as pills and the Man of the Match as a glass chip. `top` is the row of buttons over it on a phone.
+ * the facts as pills and the Player of the Match as a glass chip. `top` is the row of buttons over it on a phone.
  */
 function ResultHero({
   match,
   state,
   mom,
-  canCall,
-  admin,
-  onCall,
-  onPickMom,
   wide,
   top,
 }: {
   match: Match;
   state: MatchState;
   mom: PlayerOfMatch | null;
-  canCall: boolean;
-  admin: boolean;
-  onCall: () => void;
-  onPickMom: () => void;
   wide: boolean;
   top?: ReactNode;
 }) {
@@ -358,11 +350,6 @@ function ResultHero({
           {who}
           {how ? <Text style={styles.resultHow}>{`\n${how}`}</Text> : null}
         </Text>
-        {state.result && canCall && (
-          <PressableScale accessibilityLabel="Change the result" hitSlop={6} onPress={onCall} style={styles.floodPill}>
-            <Text style={styles.floodPillText}>Change</Text>
-          </PressableScale>
-        )}
       </View>
 
       <View style={styles.faceOff}>
@@ -412,7 +399,7 @@ function ResultHero({
             disabled={isPlaceholder(mom.name)}
             dimWhenDisabled={false}
             onPress={() => router.push({ pathname: '/player/[key]', params: { key: mom.key } })}
-            accessibilityLabel={`Man of the Match: ${mom.name}, ${mom.team}, ${mom.summary}`}
+            accessibilityLabel={`Player of the Match: ${mom.name}, ${mom.team}, ${mom.summary}`}
             wrapStyle={{ flex: 1, minWidth: 0 }}
             style={styles.momMain}
           >
@@ -424,7 +411,7 @@ function ResultHero({
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Text style={styles.momLabel} numberOfLines={1}>
-                Man of the Match{match.mom ? ' · picked by hand' : ''}
+                Player of the Match{match.mom ? ' · picked by hand' : ''}
               </Text>
               <Text style={styles.momName} numberOfLines={1}>
                 {mom.name}
@@ -434,11 +421,6 @@ function ResultHero({
               </Text>
             </View>
           </PressableScale>
-          {admin && (
-            <PressableScale accessibilityLabel="Change the Man of the Match" hitSlop={6} onPress={onPickMom} style={styles.floodPill}>
-              <Text style={styles.floodPillText}>Change</Text>
-            </PressableScale>
-          )}
         </Glass>
       )}
 
@@ -727,13 +709,13 @@ function RetirementsEditor({ match, inningsIndex, onChange }: { match: Match; in
   );
 }
 
-/** Pick the Man of the Match by hand, or leave it to Crease. Everyone who played, biggest impact first. */
+/** Pick the Player of the Match by hand, or leave it to Crease. Everyone who played, biggest impact first. */
 function MomSheet({ match, visible, onClose, onPick }: { match: Match; visible: boolean; onClose: () => void; onPick: (id: string | undefined) => void }) {
   if (!visible) return null;
   const auto = playerOfTheMatch({ ...match, mom: undefined });
   const choices = momChoices(match);
   return (
-    <Sheet visible onClose={onClose} title="Man of the Match">
+    <Sheet visible onClose={onClose} title="Player of the Match">
       <ScrollView style={{ maxHeight: 520 }} contentContainerStyle={{ gap: space.sm, paddingBottom: space.md }}>
         <PressableScale scaleTo={0.98} onPress={() => onPick(undefined)} style={[styles.momPick, !match.mom && styles.momPickOn]}>
           <Icon name="sparkles" size={18} color={colors.accentInk} />
@@ -817,7 +799,7 @@ export default function Scorecard() {
   // `edit=1` opens straight into editing (from the finished match's options), on the first innings.
   const { id, edit } = useLocalSearchParams<{ id: string; edit?: string }>();
   const { match, saveMatch, ready } = useMatch(id);
-  // Only the admin changes a scorecard, picks the Man of the Match or deletes a match.
+  // Only the admin changes a scorecard, picks the Player of the Match or deletes a match.
   const access = useAccess();
   const { admin } = access;
   const { deleteMatch, matches } = useMatches();
@@ -1035,6 +1017,18 @@ export default function Scorecard() {
                 }}
               />
             )}
+            {state.result && admin && (
+              <MenuRow
+                icon="ribbon-outline"
+                label="Change the Player of the Match"
+                title="Change Player of the Match"
+                sub="Pick someone else for the award."
+                onPress={() => {
+                  setMenu(false);
+                  setPickingMom(true);
+                }}
+              />
+            )}
             <MenuRow
               icon="download-outline"
               label="Export match"
@@ -1132,7 +1126,7 @@ export default function Scorecard() {
           onPick={(id) => {
             saveMatch({ ...match, mom: id });
             setPickingMom(false);
-            toast.show(id ? `${playerName(match, id)} is Man of the Match` : 'Crease picks the Man of the Match', 'success');
+            toast.show(id ? `${playerName(match, id)} is Player of the Match` : 'Crease picks the Player of the Match', 'success');
           }}
         />
         <Sheet visible={deleting} onClose={() => setDeleting(false)} title="Delete this match?">
@@ -1165,10 +1159,6 @@ export default function Scorecard() {
     match,
     state,
     mom,
-    canCall: canChangeResult(match, access),
-    admin,
-    onCall: () => setCallingResult(true),
-    onPickMom: () => setPickingMom(true),
     wide,
   };
   const pageBody = (
@@ -1297,8 +1287,6 @@ const styles = StyleSheet.create({
   resultRow: { flexDirection: 'row', alignItems: 'flex-start', gap: space.sm },
   resultWho: { flex: 1, color: '#FFFFFF', fontSize: 38, lineHeight: 42, letterSpacing: -0.9, ...font.heavy },
   resultHow: { color: 'rgba(255,255,255,0.8)', fontSize: 26, lineHeight: 31, letterSpacing: -0.5, ...font.bold },
-  floodPill: { paddingHorizontal: space.md, height: 32, justifyContent: 'center', borderRadius: radius.pill, backgroundColor: 'rgba(255,255,255,0.22)' },
-  floodPillText: { color: '#FFFFFF', fontSize: 13, ...font.semibold },
   faceOff: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between' },
   side: { flex: 1, minWidth: 0, alignItems: 'center', gap: 6 },
   crestDisc: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', marginBottom: 4 },

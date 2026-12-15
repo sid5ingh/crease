@@ -74,7 +74,7 @@ import { Columns, Page, useLayout } from '../../../components/layout.tsx';
 import { Crease, liveTint, NextBall, RecentOvers, RecentStrip, Scoreboard, ThisOver } from '../../../components/LiveScore.tsx';
 import { AFTER_FLOOD, Flood, GlassButton, ScrollEdgeBar, useFloodEdge, FloodZone } from '../../../components/Glass.tsx';
 import { Banner, bounceInfo, Pad, SyncBadge, UndoBar, type Armed } from '../../../components/LivePad.tsx';
-import { BreakHero, MilestoneBurst, OverSummary, ResultView, WicketHit, type OverDone } from '../../../components/LiveMoments.tsx';
+import { BreakHero, MilestoneBurst, OverSummary, ResultHero, ResultView, WicketHit, type OverDone } from '../../../components/LiveMoments.tsx';
 import type { BallEvent, Extra, InningsEvent, Match, WicketKind } from '../../../engine/types.ts';
 import { newId, useMatch, useMatches } from '../../../store/matches.tsx';
 import { useMatchFiles } from '../../../store/useMatchFiles.ts';
@@ -1071,6 +1071,8 @@ export default function LiveMatch() {
       />
     );
   const undoBar = undoBarAs();
+  // A confirmed result: undoing its last ball is a rare fix, so it lives in Match options, not on the page.
+  const undoUpFront = !state.result || match.confirmed === false;
 
   /** Ask first, on a sheet of its own: anything open closes so the question is never hidden behind it. */
   const confirm = (a: Ask) => {
@@ -1176,6 +1178,7 @@ export default function LiveMatch() {
   if (state.result) {
     body = (
       <ResultView
+        bare={!layout.wide}
         match={match}
         state={state}
         matches={matches}
@@ -1473,7 +1476,7 @@ export default function LiveMatch() {
           <MenuRow
             icon="image-outline"
             title="Result picture"
-            sub="A card with the scores and the Man of the Match."
+            sub="A card with the scores and the Player of the Match."
             onPress={() => {
               setShareChoice(false);
               setSharing(true);
@@ -1492,6 +1495,22 @@ export default function LiveMatch() {
       </Sheet>
       <Sheet visible={resultMenu} onClose={() => setResultMenu(false)} title="Match options">
         <View style={{ gap: space.sm, paddingBottom: space.md }}>
+          {!undoUpFront && undoAllowed && (canUndo(match) || oversUndoable) && (
+            <MenuRow
+              icon="arrow-undo-outline"
+              title="Undo last ball"
+              sub="Takes the match back to its last ball."
+              onPress={() =>
+                confirm({
+                  title: 'Undo the last ball?',
+                  body: 'The result comes off and the match opens again at its last ball.',
+                  label: 'Undo last ball',
+                  icon: 'arrow-undo-outline',
+                  run: undoLast,
+                })
+              }
+            />
+          )}
           {access.admin && (
             <MenuRow
               icon="create-outline"
@@ -1614,7 +1633,7 @@ export default function LiveMatch() {
     // While there's a scoreboard, the screen wears the batting side's colours: the score sits straight on the flood,
     // with glass buttons over it. Between innings and at the result, the page is plain.
     // The break floods too: the chase's target sits straight on the colours.
-    const flooded = scoreboard !== null || breakCard !== null;
+    const flooded = scoreboard !== null || breakCard !== null || Boolean(state.result);
     // The scorer gets the compact board and the pair side by side, so the batters, the bowler and the pad all fit on
     // one screen without scrolling. Watching, there's room for the full board.
     const compact = canScore;
@@ -1649,11 +1668,17 @@ export default function LiveMatch() {
         {flooded ? (
           // On the flood the board names the side batting; up here, just which innings it is, live.
           <View style={[styles.headerTitle, styles.headerLive]}>
-            {!breakCard && (
+            {state.result ? (
               <View style={styles.livePill}>
-                <Pulse color="#FFFFFF" size={6} />
-                <Text style={styles.liveText}>{superOver ? 'Super over' : index === 0 ? '1st innings' : '2nd innings'}</Text>
+                <Text style={styles.liveText}>Full time</Text>
               </View>
+            ) : (
+              !breakCard && (
+                <View style={styles.livePill}>
+                  <Pulse color="#FFFFFF" size={6} />
+                  <Text style={styles.liveText}>{superOver ? 'Super over' : index === 0 ? '1st innings' : '2nd innings'}</Text>
+                </View>
+              )
             )}
             <SyncBadge onTint iconOnly />
           </View>
@@ -1677,9 +1702,10 @@ export default function LiveMatch() {
     const onColour = (
       <>
         {/* While scoring, Undo sits above the pad; between balls' screens (openers, bowler, result) it's up here. */}
-        {!live && undoBarAs({ onTint: flooded })}
+        {!live && undoUpFront && undoBarAs({ onTint: flooded })}
         {phoneScoreboard}
         {breakCard}
+        {state.result && <ResultHero match={match} state={state} matches={matches} celebrate={prefs.celebrate} />}
       </>
     );
     const onPage = (
@@ -1715,7 +1741,7 @@ export default function LiveMatch() {
             <ScrollEdgeBar
               y={scrollY}
               from={150}
-              title={breakCard && s.target !== null ? `${s.battingTeam.name} need ${s.target}` : `${s.battingTeam.name} ${s.runs}/${s.wickets}`}
+              title={state.result ?? (breakCard && s.target !== null ? `${s.battingTeam.name} need ${s.target}` : `${s.battingTeam.name} ${s.runs}/${s.wickets}`)}
               left={<IconButton icon="chevron-back" label="Back" onPress={back} />}
               right={
                 !state.result && canScore ? (

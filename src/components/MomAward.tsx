@@ -12,7 +12,7 @@ import { PressableScale } from './ui.tsx';
 import { useLayout } from './layout.tsx';
 import { crestOf, TeamCrest } from './TeamCrest.tsx';
 
-// The Man of the Match as an award moment, the way a broadcast shows it: the player standing in a burst of brass light
+// The Player of the Match as an award moment, the way a broadcast shows it: the player standing in a burst of brass light
 // on the ground at night, the award's name engraved above, their name large, and what they did as labelled chips.
 // Used on the full-time screen and at the top of the scorecard.
 
@@ -205,11 +205,11 @@ export function MomAward({
     <PopIn delay={350} turn={-3}>
       {/* Frosted glass over whatever sits behind it (the match hero's ground), edged in brass: no backdrop of its own. */}
       <View style={s.frame}>
-        <PressableScale scaleTo={0.98} disabled={disabled} dimWhenDisabled={false} onPress={onPress} accessibilityLabel={`Man of the Match: ${name}, ${summary}`} style={s.card}>
+        <PressableScale scaleTo={0.98} disabled={disabled} dimWhenDisabled={false} onPress={onPress} accessibilityLabel={`Player of the Match: ${name}, ${summary}`} style={s.card}>
           
           <View style={[s.eyebrow, { marginBottom: space.sm, minHeight: 28 }, action ? { paddingRight: 80 } : null]}>
             <Icon name="star-four-points" size={11} color={BRASS} />
-            <Text style={s.eyebrowText}>Man of the Match</Text>
+            <Text style={s.eyebrowText}>Player of the Match</Text>
             <Icon name="star-four-points" size={11} color={BRASS} />
           </View>
           <View style={s.row}>

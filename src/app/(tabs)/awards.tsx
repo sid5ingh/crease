@@ -44,6 +44,8 @@ function TintChip({ label, count, on, onPress }: { label: string; count?: number
 }
 
 /** "average rating over 12 matches" → "Average rating over 12 matches". */
+/** A place that ties share: two on the same figure are both 1st, and the next one is 3rd. */
+const placeOf = (list: { value: string }[], i: number) => list.findIndex((x) => x.value === list[i]!.value) + 1;
 const sentence = (s: string) => (s ? s[0]!.toUpperCase() + s.slice(1) : s);
 
 /** The Player of the Season straight on the gold flood: their face in a glass disc, the rating giant, the season under. */
@@ -109,8 +111,8 @@ function RunnersUp({ award }: { award: Award }) {
       {award.winners.length > 1 && (
         <View style={styles.nextGroup}>
           {award.winners.slice(1).map((x, i) => (
-            <PressableScale key={x.key} scaleTo={0.98} onPress={openPlayer(x.key)} style={[styles.nextRow, i > 0 && styles.nextRule]} accessibilityLabel={`${i + 2}. ${x.name}, ${x.value}`}>
-              <Text style={styles.nextRank}>{i + 2}</Text>
+            <PressableScale key={x.key} scaleTo={0.98} onPress={openPlayer(x.key)} style={[styles.nextRow, i > 0 && styles.nextRule]} accessibilityLabel={`${placeOf(award.winners, i + 1)}. ${x.name}, ${x.value}`}>
+              <Text style={styles.nextRank}>{placeOf(award.winners, i + 1)}</Text>
               <PlayerAvatar name={x.name} size={36} />
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={styles.nextName} numberOfLines={1}>
@@ -166,13 +168,13 @@ function AwardTile({ award, big, style }: { award: Award; big?: boolean; style?:
         </View>
       </PressableScale>
       <Text style={styles.why} numberOfLines={2}>
-        {sentence(w.sub)}
+        {award.winners[1]?.value === w.value ? 'Joint first' : sentence(w.sub)}
       </Text>
       {rest.length > 0 && (
         <View style={styles.rest}>
           {rest.map((x, i) => (
-            <PressableScale key={x.key} scaleTo={0.98} onPress={openPlayer(x.key)} style={[styles.row, i > 0 && styles.rowRule]} accessibilityLabel={`${i + 2}. ${x.name}, ${x.value}`}>
-              <Text style={styles.rowRank}>{i + 2}</Text>
+            <PressableScale key={x.key} scaleTo={0.98} onPress={openPlayer(x.key)} style={[styles.row, i > 0 && styles.rowRule]} accessibilityLabel={`${placeOf(award.winners, i + 1)}. ${x.name}, ${x.value}`}>
+              <Text style={styles.rowRank}>{placeOf(award.winners, i + 1)}</Text>
               <Text style={styles.rowName} numberOfLines={1}>
                 {x.name}
               </Text>
@@ -237,8 +239,8 @@ export default function Awards() {
   const headline = awards.find((a) => a.id === 'mvp');
   const cards = awards.filter((a) => a.id !== 'mvp');
   const title = year === null ? 'Season awards' : `${year} awards`;
-  const mvp = headline?.winners[0];
-  const standing = mvp ? `${mvp.name} is ${headline.title}` : awards.length ? `${cards.length} trophies handed out` : 'The caps and trophies of the season';
+  // The Player of the Season card leads the page, so the line under the title counts the rest instead of naming them.
+  const standing = awards.length ? `${cards.length} trophies handed out` : 'The caps and trophies of the season';
   const scrollY = useRef(new Animated.Value(0)).current;
   const toast = useToast();
 

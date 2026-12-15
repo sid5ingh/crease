@@ -1,4 +1,5 @@
 import { dlsTarget } from './dls.ts';
+import { displayName } from './aliases.ts';
 import type { BallEvent, Extra, Innings, InningsEvent, Match, Player, Rules, Team, WicketKind } from './types.ts';
 
 // Everything on screen is derived from the innings' event list, so undo is just "drop the last event".
@@ -635,7 +636,8 @@ export function playerName(match: Match, id: string | null | undefined): string 
   if (!id) return '';
   for (const t of match.teams) {
     const p = t.players.find((x) => x.id === id);
-    if (p) return p.name;
+    // The name they go by now, so a match scored under an old short name reads as every other page.
+    if (p) return displayName(p.name);
   }
   return '?';
 }

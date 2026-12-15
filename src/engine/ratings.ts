@@ -178,7 +178,9 @@ export function teamOfSeries(matches: Match[], size = 11): XIPick[] {
       for (const p of t.players) {
         if (isPlaceholder(p.name)) continue;
         names.set(keyFor(t, p), displayName(p.name));
-        if (t.keeper === p.id || p.role === 'wk') kept.set(keyFor(t, p), (kept.get(keyFor(t, p)) ?? 0) + (t.keeper === p.id ? 1 : 0.5));
+        // Who kept is stored on the match (its keepers, by side); a saved side's own keeper is only the fallback.
+        const gloves = m.keepers?.[t.id] ?? t.keeper;
+        if (gloves === p.id || p.role === 'wk') kept.set(keyFor(t, p), (kept.get(keyFor(t, p)) ?? 0) + (gloves === p.id ? 1 : 0.5));
       }
     for (const [key, r] of matchRatings(m)) {
       const x = by.get(key) ?? { ratings: [], bat: [], bowl: [], name: names.get(key) ?? key };

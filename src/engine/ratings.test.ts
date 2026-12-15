@@ -17,7 +17,7 @@ test('every player gets a rating out of 10 for each match they play a part in', 
   }
 });
 
-test('the Man of the Match is among the best rated of their match', () => {
+test('the Player of the Match is among the best rated of their match', () => {
   for (const m of season.matches) {
     const top = [...matchRatings(m).values()].sort((a, b) => b.rating - a.rating);
     assert.ok(top[0].rating >= 7.5, `${m.id}: the best game rates highly (${top[0].rating})`);

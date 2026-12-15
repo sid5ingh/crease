@@ -92,7 +92,7 @@ export type Match = {
    * the other wins. Only counts once the chase is over.
    */
   outcome?: { kind: 'draw' } | { kind: 'forfeit'; team: string };
-  /** Man of the Match picked by hand (a player id); without it Crease picks. */
+  /** Player of the Match picked by hand (a player id); without it Crease picks. */
   mom?: string;
   /** When this phone last saved it: an imported copy only replaces it if it's newer. */
   updatedAt?: number;

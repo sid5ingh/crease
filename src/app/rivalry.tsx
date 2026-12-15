@@ -3,6 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef } from 'react';
 import { Animated, Easing, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { PlayerAvatar } from '../components/Avatar.tsx';
 import { BallChip, BigTitle, IconButton, MetaPill, PressableScale, Screen, SectionLabel, StatRow } from '../components/ui.tsx';
 import { AFTER_FLOOD, Flood, Glass, ScrollEdgeBar, GlassButton, useFloodEdge, FloodZone, HeroCard } from '../components/Glass.tsx';
 import { CountUp, PopIn, Rise, useReducedMotion } from '../components/motion.tsx';
@@ -205,7 +206,7 @@ export default function RivalryScreen() {
   const insets = useSafeAreaInsets();
   const edge = useFloodEdge(insets.top + 760);
   const { bat, bowl } = useLocalSearchParams<{ bat: string; bowl: string }>();
-  const { matches } = useMatches();
+  const { matches, ready } = useMatches();
   const { squad } = useSquad();
   const r = useMemo(() => (bat && bowl ? rivalry(matches, bat, bowl) : null), [matches, bat, bowl, squad]);
   const all = useMemo(() => matchups(matches), [matches, squad]);
@@ -216,6 +217,7 @@ export default function RivalryScreen() {
   const { wide } = layout;
   const scrollY = useRef(new Animated.Value(0)).current;
 
+  if (!ready) return <Screen>{null}</Screen>;
   if (!r) {
     return (
       <Screen style={{ paddingTop: 0 }}>
@@ -243,12 +245,19 @@ export default function RivalryScreen() {
                 >
                   {i > 0 && <View style={styles.duelHair} />}
                   <View style={styles.duel}>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.duelNames} numberOfLines={1}>
+                    {/* Bat over ball: the two faces overlapped, the batter in front, as the names read. */}
+                    <View style={styles.duelFaces}>
+                      <View style={styles.duelBack}>
+                        <PlayerAvatar name={m.bowler} size={24} />
+                      </View>
+                      <PlayerAvatar name={m.batter} size={30} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                      <Text style={styles.duelNames} numberOfLines={2}>
                         {m.batter} <Text style={styles.duelV}>v</Text> {m.bowler}
                       </Text>
                       <Text style={styles.duelSub}>
-                        {m.runs} off {m.balls} · out {m.outs}
+                        <Text style={styles.duelRuns}>{m.runs}</Text> off {m.balls} · {m.outs ? `out ${m.outs}×` : 'never out'}
                       </Text>
                     </View>
                     <Icon name="chevron-forward" size={16} color={colors.faint} />
@@ -508,7 +517,6 @@ export default function RivalryScreen() {
 }
 
 const styles = StyleSheet.create({
-  plainBar: { flexDirection: 'row', paddingHorizontal: space.lg, paddingVertical: space.sm },
 
   // The face-off on the flood: white type on the pitch green.
   heroBare: { gap: space.xl, paddingBottom: space.sm },
@@ -585,8 +593,11 @@ const styles = StyleSheet.create({
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
   duels: { backgroundColor: colors.surface, borderRadius: 22, overflow: 'hidden' },
   duel: { flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: 60, paddingHorizontal: space.lg, paddingVertical: space.sm },
-  duelHair: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: space.lg },
-  duelNames: { color: colors.text, fontSize: 17, ...font.semibold },
+  duelHair: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border, marginLeft: space.lg + 42 + space.md },
+  duelFaces: { width: 42, height: 36, justifyContent: 'flex-end', alignItems: 'flex-start' },
+  duelBack: { position: 'absolute', top: 0, right: 0, opacity: 0.85 },
+  duelRuns: { color: colors.text, ...font.bold },
+  duelNames: { color: colors.text, fontSize: 15, lineHeight: 20, ...font.semibold },
   duelV: { color: colors.muted, ...font.regular },
   duelSub: { color: colors.muted, fontSize: 13, marginTop: 2, fontVariant: ['tabular-nums'] },
 });

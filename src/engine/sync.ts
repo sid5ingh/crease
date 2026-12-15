@@ -29,7 +29,7 @@ export type MatchPlan = {
 const when = (m: Match) => m.updatedAt ?? m.createdAt;
 
 /**
- * Matches both ways. Each match on its own: the newer copy wins (a fix, a picked Man of the Match, more balls). Only a
+ * Matches both ways. Each match on its own: the newer copy wins (a fix, a picked Player of the Match, more balls). Only a
  * match deleted here by hand (`deleted`) is marked deleted in the club: one that's merely missing from the phone (its
  * storage full, cleared, or never saved) comes back from the club instead. One the club marks deleted goes here too.
  * A club copy that doesn't read as a match (`valid`) is left alone, so one bad entry can't break the phone.

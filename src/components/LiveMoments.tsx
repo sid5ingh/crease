@@ -255,8 +255,90 @@ export type ResultActions = {
   onSuperOver: () => void;
 };
 
-/** The full-time screen: the winner as a hero, both scores as a scoreboard, Man of the Match as a brass plaque. */
-export function ResultView({ match, state, matches, a }: { match: Match; state: MatchState; matches: Match[]; a: ResultActions }) {
+/** The margin as a figure and its unit ("by 3 wickets" -> 3, "wickets"), when it is one. */
+function marginParts(margin: string): { n: string; unit: string; note: string } | null {
+  const x = /^by (\d+) (runs?|wickets?)(.*)$/.exec(margin.trim())
+  return x ? { n: x[1], unit: x[2], note: x[3].trim() } : null
+}
+
+/**
+ * Full time on the phone, straight on the page's flood, white: what it was part of, the winner's crest, the margin as
+ * the one giant figure, and both innings in a glass panel.
+ */
+export function ResultHero({ match, state, matches, celebrate }: { match: Match; state: MatchState; matches: Match[]; celebrate: boolean }) {
+  const winner = state.winner ? match.teams.find((t) => t.id === state.winner) : null;
+  const margin = winner && state.result ? state.result.replace(`${winner.name} won `, '') : '';
+  const parts = marginParts(margin);
+  const series = match.series ? seriesState(matches.filter((x) => x.series?.id === match.series!.id)) : null;
+  const pending = match.confirmed === false;
+  return (
+    <FadeIn style={m.rHero}>
+      {winner && celebrate && !pending && <Confetti height={640} count={40} />}
+      <View style={m.bPill}>
+        <Icon name={series ? 'trophy' : 'flag-outline'} size={13} color="#FFFFFF" />
+        <Text style={m.bPillText} numberOfLines={1}>
+          {series ? `${series.name} · match ${match.series!.number} of ${series.of}` : pending ? 'Result to confirm' : 'Full time'}
+        </Text>
+      </View>
+      <View style={m.rTop}>
+        <View style={{ flex: 1, minWidth: 0 }} accessibilityLabel={state.result ?? undefined}>
+          {winner ? (
+            <>
+              <Text numberOfLines={1} style={m.bNeed}>
+                {winner.name} won{parts ? ' by' : ''}
+              </Text>
+              {parts ? (
+                <>
+                  <Text style={m.bTarget}>{parts.n}</Text>
+                  <Text style={m.bToWin}>
+                    {parts.unit}
+                    {parts.note ? <Text style={m.bOff}> {parts.note}</Text> : null}
+                  </Text>
+                </>
+              ) : (
+                <Text style={m.rWord}>{margin}</Text>
+              )}
+            </>
+          ) : (
+            <>
+              <Text style={m.bNeed}>{state.drawn ? 'No winner' : 'All square'}</Text>
+              <Text style={[m.bTarget, { fontSize: 76, lineHeight: 84, letterSpacing: -3 }]}>{state.drawn ? 'Drawn' : 'Tied'}</Text>
+            </>
+          )}
+        </View>
+        {winner && (
+          <PopIn delay={200} turn={0} style={m.rCrest}>
+            <TeamCrest name={winner.name} size={64} />
+          </PopIn>
+        )}
+      </View>
+      <Glass tone="onColor" style={m.rPanel}>
+        {state.innings.map((inn, i) => {
+          const won = winner?.id === inn.battingTeam.id;
+          return (
+            <View key={i} style={[m.rRow, i > 0 && m.rRowRule]}>
+              <TeamCrest name={inn.battingTeam.name} size={26} />
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text numberOfLines={1} style={[m.rTeam, !won && m.rDim]}>
+                  {inn.battingTeam.name}
+                </Text>
+                <Text style={m.rSub}>{i >= 2 ? 'Super over' : i === 0 ? '1st innings' : '2nd innings'}</Text>
+              </View>
+              <Text style={[m.rScore, !won && m.rDim]}>
+                {inn.runs}
+                <Text style={m.rWkts}>/{inn.wickets}</Text>
+              </Text>
+              <Text style={m.rOvers}>{oversText(inn.legalBalls)}</Text>
+            </View>
+          );
+        })}
+      </Glass>
+    </FadeIn>
+  );
+}
+
+/** The full-time screen: the winner as a hero, both scores as a scoreboard, Player of the Match as a brass plaque. */
+export function ResultView({ match, state, matches, a, bare }: { match: Match; state: MatchState; matches: Match[]; a: ResultActions; bare?: boolean }) {
   const winner = state.winner ? match.teams.find((t) => t.id === state.winner) : null;
   const margin = winner && state.result ? state.result.replace(`${winner.name} won `, '') : '';
   const potm = playerOfTheMatch(match);
@@ -284,6 +366,7 @@ export function ResultView({ match, state, matches, a }: { match: Match; state: 
           </View>
         ))}
 
+      {!bare && (
       <LinearGradient colors={gradients.hero} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={m.result}>
         {winner && a.celebrate && <Confetti height={640} count={40} />}
         <PopIn delay={120} style={m.trophy}>
@@ -329,9 +412,10 @@ export function ResultView({ match, state, matches, a }: { match: Match; state: 
           })}
         </View>
       </LinearGradient>
+      )}
 
       {potm && (
-        <View style={{ marginTop: space.md }}>
+        <View style={{ marginTop: pending || !bare ? space.md : 0 }}>
           <MomAward
             name={potm.name}
             team={potm.team}
@@ -385,6 +469,21 @@ const m = StyleSheet.create({
   overRunsNum: { color: hero.text, fontSize: 22, ...font.posterBlack, ...type.num },
   overRunsLabel: { color: hero.muted, fontSize: 12, ...font.bold },
   overBowler: { color: hero.text, fontSize: 13, ...font.bold },
+
+  // Full time on the phone's flood.
+  rHero: { gap: space.md, paddingTop: space.xs, paddingBottom: space.sm },
+  rTop: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
+  rCrest: { width: 88, height: 88, borderRadius: 44, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.16)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.4)', marginBottom: space.sm },
+  rWord: { color: '#FFFFFF', fontSize: 40, lineHeight: 46, ...font.heavy, letterSpacing: -1.4 },
+  rPanel: { borderRadius: 22, paddingHorizontal: space.lg, paddingVertical: 4 },
+  rRow: { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingVertical: 12 },
+  rRowRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: 'rgba(255,255,255,0.28)' },
+  rTeam: { color: '#FFFFFF', fontSize: 17, ...font.semibold },
+  rSub: { color: 'rgba(255,255,255,0.7)', fontSize: 13, ...font.medium },
+  rDim: { color: 'rgba(255,255,255,0.72)' },
+  rScore: { color: '#FFFFFF', fontSize: 30, ...font.heavy, letterSpacing: -1, ...type.num },
+  rWkts: { fontSize: 18, color: 'rgba(255,255,255,0.72)' },
+  rOvers: { width: 34, textAlign: 'right', color: 'rgba(255,255,255,0.7)', fontSize: 13, ...font.semibold, ...type.num },
 
   // The break on the phone's flood: white, the target giant.
   bBreak: { gap: space.md, paddingTop: space.xs, paddingBottom: space.sm },

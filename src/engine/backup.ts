@@ -167,7 +167,7 @@ const newer = (a: Match, b: Match) =>
 
 /**
  * Adds imported matches to what's on the phone. The same match (same id) is only replaced by a newer copy: one saved
- * later (a fix, a picked Man of the Match, a changed target all count), or for copies from before saves were dated,
+ * later (a fix, a picked Player of the Match, a changed target all count), or for copies from before saves were dated,
  * one that has got further. Importing an old file never rolls a match back, and importing a file twice changes nothing.
  */
 export function mergeMatches(existing: Match[], incoming: Match[]) {

@@ -84,7 +84,7 @@ test('a regular who plays as the common player keeps one career', () => {
   setRegulars([]);
 });
 
-test('a blank name can’t be Man of the Match', () => {
+test('a blank name can’t be Player of the Match', () => {
   const m = oneOver('p', [6, 6, 6, 6, 6, 6], [0, 0, 0, 0, 0, 0], [['Player 1', 'Player 2', 'Player 3'], ['b1', 'b2', 'b3']]);
   const mom = playerOfTheMatch(m);
   assert.ok(!mom || !/^Player \d/.test(mom.name), mom?.name);

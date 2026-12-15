@@ -9,6 +9,7 @@ import { Icon, type IconName } from '../../components/Icon.tsx';
 import { MatchTicket, SeriesRace } from '../../components/HomeX.tsx';
 import { CountUp, Rise } from '../../components/motion.tsx';
 import { TeamCrest } from '../../components/TeamCrest.tsx';
+import { StumpsScreen } from '../../components/ErrorBoundary.tsx';
 import { BigTitle, Button, FadeIn, IconButton, MetaPill, PressableScale, Screen, SectionLabel, Segmented, Sheet, StatRow, useToast } from '../../components/ui.tsx';
 import { Motif } from '../../components/Motif.tsx';
 import { matchState, oversText } from '../../engine/engine.ts';
@@ -17,7 +18,7 @@ import type { Match } from '../../engine/types.ts';
 import { TeamXI } from '../../components/TeamXI.tsx';
 import { useMatches } from '../../store/matches.tsx';
 import { useMatchFiles } from '../../store/useMatchFiles.ts';
-import { colors, font, hero, radius, space, type, FIELD } from '../../theme.ts';
+import { colors, font, radius, space, type, FIELD } from '../../theme.ts';
 
 /** "Siddharth Singh" → "Siddharth S.", so names fit a narrow column. */
 const short = (name: string) => {
@@ -159,7 +160,7 @@ function FloodButton({ icon, label, onPress }: { icon: IconName; label: string; 
 
 export default function SeriesScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { matches, saveMatch } = useMatches();
+  const { matches, saveMatch, ready } = useMatches();
   const insets = useSafeAreaInsets();
   const edge = useFloodEdge(insets.top + 720);
   const toast = useToast();
@@ -173,21 +174,10 @@ export default function SeriesScreen() {
   const [scrolled, setScrolled] = useState(false);
 
   const back = () => (router.canGoBack() ? router.back() : router.replace('/'));
-  if (!inSeries.length) {
-    return (
-      <Screen>
-        <View style={styles.header}>
-          <IconButton icon="chevron-back" label="Back" onPress={back} />
-        </View>
-        <View style={styles.missingWrap}>
-          <Icon name="trophy-outline" size={36} color={colors.faint} style={{ alignSelf: 'center' }} />
-          <Text style={styles.missingTitle}>Series not found</Text>
-          <Text style={styles.missing}>Its matches may have been deleted.</Text>
-          <Button label="Home" icon="home" onPress={() => router.replace('/')} />
-        </View>
-      </Screen>
-    );
-  }
+  // Until the matches have loaded, a plain screen: never "not found" for a series that is about to appear.
+  if (!ready) return <Screen>{null}</Screen>;
+  if (!inSeries.length)
+    return <StumpsScreen kicker="Series not found" title="No series here" body="Its matches may have been deleted." action="Home" onAction={() => router.replace('/')} />;
 
   const s = seriesState(inSeries);
   const last = s.matches[s.matches.length - 1];
@@ -213,7 +203,9 @@ export default function SeriesScreen() {
   if (!s.over && !live && s.played > 0) actions.push({ key: 'end', label: 'End series', icon: 'flag-outline', primary: Boolean(s.clinched), onPress: () => setEnding(true) });
   if (s.ended) actions.push({ key: 'reopen', label: 'Reopen series', icon: 'refresh', primary: false, onPress: () => setEnded(undefined) });
   const main = actions.find((a) => a.primary);
-  const rest = actions.filter((a) => a !== main);
+  // Ending or reopening a series is rare: unless it's the thing to do now, it's a small link at the foot of the page.
+  const quiet = actions.filter((a) => a !== main && (a.key === 'end' || a.key === 'reopen'));
+  const rest = actions.filter((a) => a !== main && !quiet.includes(a));
   // The other actions (and the note that the trophy's in hand), first on the page under the hero when there are any.
   const hasActions = rest.length > 0 || Boolean(!s.over && !live && s.clinched);
 
@@ -266,7 +258,7 @@ export default function SeriesScreen() {
     </View>
   );
 
-  // The honours: Man of the Series as one card of its own (photo ringed in gold, the name big, their numbers in a row
+  // The honours: Player of the Series as one card of its own (photo ringed in gold, the name big, their numbers in a row
   // over a faint rosette), and once it's over, the winners under it. What's next is the button up top, not repeated.
   const mosStats = (s.best?.summary ?? '')
     .split(' · ')
@@ -279,7 +271,7 @@ export default function SeriesScreen() {
         <PressableScale
           scaleTo={0.98}
           onPress={() => router.push({ pathname: '/player/[key]', params: { key: s.best!.key } })}
-          accessibilityLabel={`${s.over ? 'Man of the Series' : 'Leading for Man of the Series'}: ${s.best.name}, ${s.best.summary}`}
+          accessibilityLabel={`${s.over ? 'Player of the Series' : 'Leading for Player of the Series'}: ${s.best.name}, ${s.best.summary}`}
           style={styles.mos}
         >
           <Motif kind="rays" color={colors.gold} opacity={0.05} />
@@ -293,7 +285,7 @@ export default function SeriesScreen() {
               </View>
             </View>
             <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-              <Text style={styles.mosEyebrow}>MAN OF THE SERIES</Text>
+              <Text style={styles.mosEyebrow}>{s.over ? 'PLAYER OF THE SERIES' : 'LEADING FOR PLAYER OF THE SERIES'}</Text>
               <Text style={styles.mosName} numberOfLines={2}>
                 {s.best.name}
               </Text>
@@ -383,6 +375,12 @@ export default function SeriesScreen() {
           </View>
         </>
       )}
+      {quiet.map((a) => (
+        <PressableScale key={a.key} onPress={a.onPress} style={styles.quiet} accessibilityRole="button" accessibilityLabel={a.label}>
+          <Icon name={a.icon} size={15} color={colors.muted} />
+          <Text style={styles.quietText}>{a.label}</Text>
+        </PressableScale>
+      ))}
     </View>
   );
 
@@ -477,8 +475,8 @@ export default function SeriesScreen() {
         <View style={{ gap: space.md, paddingBottom: space.md }}>
           <Text style={styles.note}>
             {leadIdx !== null
-              ? `${s.teams[leadIdx]} lead ${hi}–${lo}, so they win the series and Man of the Series is settled.`
-              : `It's level ${hi}–${lo}, so the series is drawn and Man of the Series is settled.`}{' '}
+              ? `${s.teams[leadIdx]} lead ${hi}–${lo}, so they win the series and Player of the Series is settled.`
+              : `It's level ${hi}–${lo}, so the series is drawn and Player of the Series is settled.`}{' '}
             You can reopen it later.
           </Text>
           <Button
@@ -499,10 +497,8 @@ export default function SeriesScreen() {
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: space.lg, paddingVertical: space.sm },
-  missing: { color: colors.muted, textAlign: 'center', fontSize: 15, ...font.regular, marginBottom: space.md },
-  missingWrap: { flex: 1, justifyContent: 'center', gap: space.md, padding: space.xl },
-  missingTitle: { color: colors.text, fontSize: 22, ...font.bold, textAlign: 'center' },
+  quiet: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: space.lg, marginTop: space.sm },
+  quietText: { color: colors.muted, fontSize: 14, ...font.semibold },
 
   // The hero on the flood: white type, glass on the colours, one white pill.
   hero: { gap: space.xl, paddingBottom: space.sm },
@@ -517,8 +513,6 @@ const styles = StyleSheet.create({
   bigScoreWide: { fontSize: 112, lineHeight: 120, letterSpacing: -4.5 },
   trailing: { color: 'rgba(255,255,255,0.6)' },
   dash: { color: 'rgba(255,255,255,0.45)' },
-  racePane: { borderRadius: 24, padding: space.lg, gap: space.md },
-  raceHair: { height: StyleSheet.hairlineWidth, backgroundColor: hero.line },
   heroGo: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, height: 56, borderRadius: radius.pill, backgroundColor: '#FFFFFF', boxShadow: '0px 10px 30px rgba(0,0,0,0.25)' },
   heroGoText: { color: '#000000', ...font.semibold, fontSize: 17 },
 
@@ -528,17 +522,7 @@ const styles = StyleSheet.create({
 
   // The honours as bento tiles.
   bento: { gap: space.sm },
-  bentoRow: { flexDirection: 'row', gap: space.sm },
-  bentoCol: { flex: 1, gap: space.sm },
-  tile: { backgroundColor: colors.surface, borderRadius: 24, padding: space.lg, gap: 6, justifyContent: 'center' },
-  tileTall: { flex: 1, minHeight: 236, justifyContent: 'flex-start' },
-  tileGold: { backgroundColor: colors.goldDim },
-  tileHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  tileLabel: { color: colors.muted, fontSize: 13, ...font.semibold },
   tileName: { flexShrink: 1, color: colors.text, fontSize: 17, lineHeight: 21, ...font.bold },
-  tileBig: { color: colors.text, fontSize: 36, lineHeight: 42, letterSpacing: -1.2, ...font.heavy, ...type.num },
-  tileOf: { color: colors.faint, fontSize: 15, letterSpacing: 0, ...font.semibold },
-  tileFoot: { color: colors.faint, fontSize: 13, ...font.medium },
   mos: { backgroundColor: colors.surface, borderRadius: 24, padding: space.lg, gap: space.lg, overflow: 'hidden' },
   mosTop: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
   mosRing: { padding: 3, borderRadius: 42, borderWidth: 2.5, borderColor: colors.gold },

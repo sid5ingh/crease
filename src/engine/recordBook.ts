@@ -112,7 +112,7 @@ export function recordBookHtml(matches: Match[]): string {
     board('Biggest partnerships', r.partnerships.map((x) => ({ title: x.names, sub: `${x.balls} balls · ${x.team} v ${x.vs}`, value: String(x.runs) }))),
     board('Most sixes', r.mostSixes.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: String(x.count) }))),
     board('Most fours', r.mostFours.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: String(x.count) }))),
-    board('Most Man of the Match awards', r.mostMoM.map((x) => ({ title: x.name, sub: x.team, value: `${x.count}×` }))),
+    board('Most Player of the Match awards', r.mostMoM.map((x) => ({ title: x.name, sub: x.team, value: `${x.count}×` }))),
   ];
 
   const bowling = [
@@ -183,7 +183,7 @@ export function recordBookHtml(matches: Match[]): string {
 
   const results = table(
     [13, 21, 21, 27, 18],
-    heads(['Date', 'First innings', 'Second innings', 'Result', 'Man of the Match'], 5),
+    heads(['Date', 'First innings', 'Second innings', 'Result', 'Player of the Match'], 5),
     [...finished]
       .sort((a, b) => b.createdAt - a.createdAt)
       .map((m) => {

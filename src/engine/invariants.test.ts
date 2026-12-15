@@ -56,7 +56,7 @@ function checkMatch(m: Match) {
   });
   if (st.result) {
     const somebodyDidSomething = st.innings.some((s) => s.batters.some((b) => b.runs > 0) || s.wickets > 0);
-    if (somebodyDidSomething) assert.ok(playerOfTheMatch(m), `${m.id}: a finished match has a Man of the Match`);
+    if (somebodyDidSomething) assert.ok(playerOfTheMatch(m), `${m.id}: a finished match has a Player of the Match`);
     // The deciding pair: the super over when there was one, else the match itself.
     const [a, b] = st.innings.length > 2 ? st.innings.slice(2) : st.innings;
     if (st.innings.length > 2) assert.equal(st.innings[1].runs, (st.innings[1].target ?? 0) - 1, `${m.id}: a super over only after a tie`);
@@ -106,7 +106,7 @@ test('records, rivalries and verdicts hold for every season', () => {
     for (const x of r.lowestTotals) assert.equal(x.wonChase, false);
     for (const d of matchups(matches).slice(0, 15)) {
       const v = verdict(d);
-      assert.ok(v.edge > 0 && v.edge < 1 && v.title.length > 0);
+      assert.ok(v.title.length > 0);
       const full = rivalry(matches, d.batterKey, d.bowlerKey)!;
       assert.equal(full.meetings.reduce((n, x) => n + x.runs, 0), d.runs);
       assert.equal(full.dismissals.length, d.outs);

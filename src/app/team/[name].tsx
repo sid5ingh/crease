@@ -18,12 +18,13 @@ import { Page, useLayout } from '../../components/layout.tsx';
 import { Card, IconButton, MetaPill, PageToneProvider, PressableScale, Screen, SectionLabel, StatRow, usePageTone } from '../../components/ui.tsx';
 import { headToHead, teamNames } from '../../engine/records.ts';
 import { allSeries, keyFor, seriesWon } from '../../engine/stats.ts';
+import { StumpsScreen } from '../../components/ErrorBoundary.tsx';
 import { teamProfile, versus, type TeamLeader, type TeamResult, type VersusPick } from '../../engine/teamPage.ts';
 import { overall } from '../../engine/squad.ts';
 import { nameKey, recentResults, sideStrength, strengthOf, strengths } from '../../engine/teams.ts';
 import { useMatches } from '../../store/matches.tsx';
 import { useSquad } from '../../store/squad.ts';
-import { colors, font, kitOf, pageTheme, radius, space, teamTheme, type TeamTheme, type, sideTint } from '../../theme.ts';
+import { colors, font, kitOf, ownTeamTheme, pageTheme, radius, space, teamTheme, type TeamTheme, type, sideTint } from '../../theme.ts';
 
 // One side: its record and form, its squad with their form, who scores its runs and takes its wickets, its best and
 // worst totals, how it does against the other side, and every result. The page opens flooded in the side's colours.
@@ -160,7 +161,7 @@ export default function TeamScreen() {
   const edge = useFloodEdge(insets.top + 560);
   const { name: param } = useLocalSearchParams<{ name: string }>();
   const name = String(param ?? '');
-  const { matches, savedTeams } = useMatches();
+  const { matches, savedTeams, ready } = useMatches();
   const { squad } = useSquad();
   const roster = useSquadByName();
   const side = teamTheme(name);
@@ -253,16 +254,24 @@ export default function TeamScreen() {
       </Card>
     </View>
   );
+  // Sides change from week to week, so these count what each player did for this side. One who is in the other
+  // usual side now says so, or a name missing from the squad above would read as a mistake.
+  const nowWith = (who: string) => {
+    const n = nameKey(who);
+    const now = savedTeams.find((x) => x.players.some((p) => !p.common && nameKey(p.name) === n));
+    return now && nameKey(now.name) !== nameKey(name) ? `now with ${ownTeamTheme(now.name)?.label ?? now.name}` : '';
+  };
+  const marked = (rows: TeamLeader[]) => rows.map((x) => ({ ...x, sub: [x.sub, nowWith(x.name)].filter(Boolean).join(' · ') }));
   const topRuns = t.runs[0];
   const topWk = t.wickets[0];
   const recordsN = (topRuns || topWk || t.highest) && (
     <View>
-      <SectionLabel flush={opens.has('records')} sub="of the side">
+      <SectionLabel flush={opens.has('records')} sub="for this side">
         Records
       </SectionLabel>
       <View style={styles.bento}>
-        {topRuns && <Honour label="Top scorer" value={topRuns.value} unit="runs" who={topRuns.name} onPress={() => openPlayer(topRuns.key)} />}
-        {topWk && <Honour label="Top wicket taker" value={topWk.value} unit="wickets" who={topWk.name} onPress={() => openPlayer(topWk.key)} />}
+        {topRuns && <Honour label="Top scorer" value={topRuns.value} unit="runs" who={topRuns.name} sub={nowWith(topRuns.name) || undefined} onPress={() => openPlayer(topRuns.key)} />}
+        {topWk && <Honour label="Top wicket taker" value={topWk.value} unit="wickets" who={topWk.name} sub={nowWith(topWk.name) || undefined} onPress={() => openPlayer(topWk.key)} />}
         {t.highest && <Honour label="Highest total" value={t.highest.runs} unit={`/${t.highest.wickets}`} sub={`vs ${t.highest.opponent}`} onPress={() => openMatch(t.highest!.matchId)} />}
         {t.lowest && (
           <PressableScale scaleTo={0.97} onPress={() => openMatch(t.lowest!.matchId)} wrapStyle={styles.tileWrap} style={[styles.tile, { flex: 1 }]} accessibilityLabel={`Lowest total: ${t.lowest.runs} for ${t.lowest.wickets}`}>
@@ -286,13 +295,13 @@ export default function TeamScreen() {
   );
   const leadersN = (t.runs.length > 0 || t.wickets.length > 0) && (
     <View style={{ gap: space.lg }}>
-      <SectionLabel flush={opens.has('leaders')} sub="runs, wickets, sixes, catches">
+      <SectionLabel flush={opens.has('leaders')} sub="for this side">
         Leaders
       </SectionLabel>
-      <Leaders title="Most runs" unit="runs" rows={t.runs} />
-      <Leaders title="Most wickets" unit="wickets" rows={t.wickets} />
-      <Leaders title="Most sixes" unit="sixes" rows={t.sixes} />
-      <Leaders title="Most catches" unit="catches" rows={t.catches} />
+      <Leaders title="Most runs" unit="runs" rows={marked(t.runs)} />
+      <Leaders title="Most wickets" unit="wickets" rows={marked(t.wickets)} />
+      <Leaders title="Most sixes" unit="sixes" rows={marked(t.sixes)} />
+      <Leaders title="Most catches" unit="catches" rows={marked(t.catches)} />
     </View>
   );
   const meetings = rival ? t.results.filter((r) => nameKey(r.opponent) === nameKey(rival.x)).reverse() : [];
@@ -350,10 +359,6 @@ export default function TeamScreen() {
               </View>
             ))}
           </View>
-          <Text style={styles.h2hLine}>
-            {rival.h.winsA === rival.h.winsB ? `Level at ${rival.h.winsA} wins each` : `${rival.h.winsA > rival.h.winsB ? t.name : rival.x} lead ${Math.max(rival.h.winsA, rival.h.winsB)} to ${Math.min(rival.h.winsA, rival.h.winsB)}`} in{' '}
-            {rival.h.played} {rival.h.played === 1 ? 'match' : 'matches'}
-          </Text>
           <View style={styles.h2hOpen}>
             <Text style={[styles.h2hOpenText, { color: teamTheme(rival.x).ink }]} numberOfLines={1}>
               Open {rival.x}
@@ -511,9 +516,8 @@ export default function TeamScreen() {
         <CountUp value={winPct ?? 0} style={[styles.winValue, !wide && styles.winValuePhone]} />
         <Text style={styles.winPct}>%</Text>
       </View>
-      <Text style={styles.winLabel}>
-        Win rate · {t.won} of {t.played}
-      </Text>
+      {/* Won and played are on the record card just below: here only what the number is. */}
+      <Text style={styles.winLabel}>Win rate</Text>
     </View>
   );
   const footN = t.played > 0 && (
@@ -566,6 +570,11 @@ export default function TeamScreen() {
       {footN}
     </View>
   );
+
+  // Nothing until the matches load; then a link to a side that has never existed says so, not an empty team page.
+  if (!ready) return <Screen>{null}</Screen>;
+  if (!team && !t.played)
+    return <StumpsScreen kicker="Team not found" title="No side by that name" body="It may have been renamed." action="All teams" onAction={() => router.replace('/teams')} />;
 
   return (
     <PageToneProvider value={tone}>
@@ -634,10 +643,8 @@ const styles = StyleSheet.create({
   capRole: { color: 'rgba(255,255,255,0.8)', fontSize: 11, letterSpacing: 1.4, marginTop: 1, ...font.bold },
   keeperLine: { color: 'rgba(255,255,255,0.85)', fontSize: 14, flexShrink: 1, ...font.semibold },
   heroTop: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  heroTopSide: { flex: 1, minWidth: 0, gap: space.md },
   heroPair: { flexDirection: 'row', alignItems: 'flex-end', gap: space.md },
   namePhone: { fontSize: 40, lineHeight: 42, letterSpacing: -1.4 },
-  heroDivider: { width: 1, alignSelf: 'stretch', marginVertical: 8, backgroundColor: 'rgba(255,255,255,0.3)', opacity: 0.6 },
   leadersCol: { flexDirection: 'column', alignItems: 'stretch', gap: space.md },
   trim: { flexDirection: 'row', alignItems: 'center', gap: 10, alignSelf: 'stretch', marginTop: -4 },
   trimRule: { flex: 1, height: 1.5, borderRadius: 1, opacity: 0.8 },
@@ -658,8 +665,6 @@ const styles = StyleSheet.create({
   winValue: { color: '#FFFFFF', fontSize: 104, lineHeight: 106, ...font.heavy, letterSpacing: -4.2, ...type.num },
   winPct: { color: 'rgba(255,255,255,0.6)', fontSize: 40, lineHeight: 64, ...font.heavy, letterSpacing: -1, marginLeft: 2 },
   winLabel: { color: 'rgba(255,255,255,0.85)', fontSize: 17, ...font.semibold, marginTop: -space.sm },
-  winTrack: { height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.25)', overflow: 'hidden' },
-  winFill: { height: 6, borderRadius: 3, backgroundColor: '#FFFFFF' },
 
   // The calm body: grouped cards, hairlines inset under the words.
   count: { color: colors.faint, fontSize: 15, ...font.semibold, ...type.num },
@@ -705,7 +710,6 @@ const styles = StyleSheet.create({
   rvUnit: { color: colors.faint, fontSize: 11, ...font.semibold },
   h2hRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
   h2hWins: { fontSize: 52, lineHeight: 56, ...font.heavy, letterSpacing: -2, ...type.num },
-  h2hLine: { color: colors.text, fontSize: 17, ...font.semibold, textAlign: 'center' },
   h2hOpen: { flexDirection: 'row', alignItems: 'center', gap: 2, alignSelf: 'flex-end' },
   h2hOpenText: { fontSize: 15, ...font.semibold },
 

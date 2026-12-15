@@ -4,7 +4,6 @@ import { StyleSheet, Text, View } from 'react-native';
 import { verdict, type Matchup, type RivalryContext } from '../engine/records.ts';
 import { colors, edge, font, gradients, hero, isDay, radius, space, type } from '../theme.ts';
 import { PlayerAvatar } from './Avatar.tsx';
-import { Tug } from './motion.tsx';
 import { PressableScale } from './ui.tsx';
 
 const openRivalry = (m: Matchup) => () => router.push({ pathname: '/rivalry', params: { bat: m.batterKey, bowl: m.bowlerKey } });
@@ -77,13 +76,6 @@ export function FaceOff({ m, big, ctx }: { m: Matchup; big?: boolean; ctx?: Riva
           </Text>
         </View>
       </View>
-      <View style={styles.barWrap}>
-        <Text style={[styles.end, { color: batInk }]}>BAT</Text>
-        <View style={[styles.tug, big && { backgroundColor: hero.ink(0.1) }]}>
-          <Tug edge={v.edge} style={StyleSheet.absoluteFill} leftStyle={styles.tugBat} rightStyle={[styles.tugBowl, big && { backgroundColor: hero.violet }]} />
-        </View>
-        <Text style={[styles.end, { color: bowlInk }]}>BALL</Text>
-      </View>
       <Text style={[styles.title, big && { color: hero.text, fontSize: 17 }]} numberOfLines={2}>
         {v.title}
       </Text>
@@ -117,11 +109,6 @@ const styles = StyleSheet.create({
   role: { ...type.label, fontSize: 11, color: colors.faint, marginTop: 4 },
   name: { ...font.poster, fontSize: 16, lineHeight: 19, textAlign: 'center' },
   nameBig: { ...font.posterBlack, fontSize: 20, lineHeight: 23 },
-  barWrap: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  end: { fontSize: 11, ...font.heavy, letterSpacing: 0, width: 28, textAlign: 'center' },
-  tug: { flex: 1, height: 8, borderRadius: 4, overflow: 'hidden', backgroundColor: colors.border },
-  tugBat: { backgroundColor: colors.accent, borderRadius: 4 },
-  tugBowl: { backgroundColor: colors.violet, borderRadius: 4 },
   title: { color: colors.text, ...font.posterBlack, fontSize: 15, textAlign: 'center' },
   foot: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   stats: { flex: 1, color: colors.muted, fontSize: 13, ...font.medium },

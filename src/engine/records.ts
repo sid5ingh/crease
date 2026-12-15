@@ -55,9 +55,7 @@ export type Verdict = {
   side: 'batter' | 'bowler' | 'even';
   title: string;
   line: string;
-  /** 0 (all bowler) to 1 (all batter). */
-  edge: number;
-  /** Too few balls to call it yet: the bar only leans a little. */
+  /** Too few balls to call it yet. */
   early: boolean;
   /** How each usually goes against everyone else, when there's enough to say. */
   batterUsual: { sr: number; perOut: number | null; balls: number } | null;
@@ -586,11 +584,7 @@ export function verdict(x: Matchup, ctx?: RivalryContext): Verdict {
   // How far this duel beats (or falls short of) that, a ball, trusted by how many balls there were.
   const gap = (net(x) - expected) * (x.balls / (x.balls + TRUST));
   const early = x.balls < BALLS_TO_CALL;
-  const raw = 0.5 + Math.max(-0.45, Math.min(0.45, gap / 2.2));
   const side: Verdict['side'] = early || Math.abs(gap) < 0.22 ? 'even' : gap > 0 ? 'batter' : 'bowler';
-  // The bar always leans the way the verdict goes, and only a little while it's early.
-  const clampEven = (v: number) => Math.max(0.42, Math.min(0.58, v));
-  const edge = side === 'batter' ? Math.max(raw, 0.6) : side === 'bowler' ? Math.min(raw, 0.4) : clampEven(raw);
 
   const usual = (t: Tally) => (t.balls >= BALLS_TO_CALL ? { sr: srOf(t), perOut: perOutOf(t), balls: t.balls } : null);
   const batterUsual = usual(batOthers);
@@ -599,7 +593,7 @@ export function verdict(x: Matchup, ctx?: RivalryContext): Verdict {
   const bowl = first(x.bowler);
   const sr = srOf(x);
   const outs = x.outs ? `, out ${times(x.outs)}` : ', never out';
-  const base = { edge, early, batterUsual, bowlerUsual };
+  const base = { early, batterUsual, bowlerUsual };
 
   if (early) return { ...base, side, title: 'Too early to call', line: `${x.runs} off ${balls(x.balls)}${outs}. ${BALLS_TO_CALL - x.balls} more and it gets a verdict.` };
   if (side === 'batter') {
@@ -641,14 +635,16 @@ export function recordsHeld(r: ReturnType<typeof records>, key: string): HeldRec
     ['Fastest to 10 wickets', r.fastestToTen, (x: { count: number }) => -x.count, (x: { count: number }) => `${x.count} matches`],
     ['Most catches in a match', r.mostCatchesInMatch, (x: { count: number }) => x.count, (x: { count: number }) => String(x.count)],
     ['Most run-outs', r.mostRunOuts, (x: { count: number }) => x.count, (x: { count: number }) => String(x.count)],
-    ['Most Man of the Match', r.mostMoM, (x: { count: number }) => x.count, (x: { count: number }) => `${x.count}×`],
+    ['Most Player of the Match', r.mostMoM, (x: { count: number }) => x.count, (x: { count: number }) => `${x.count}×`],
   ] as never;
   const out: HeldRecord[] = [];
   for (const [label, list, score, show] of lists) {
     const top = list[0];
     if (!top) continue;
     const mine = list.find((x) => x.key === key && score(x as never) === score(top as never));
-    if (mine) out.push({ label, value: show(mine as never) });
+    // Shared at the top, it says so: two players can't both simply hold "the" record.
+    const shared = list.filter((x) => score(x as never) === score(top as never)).length > 1;
+    if (mine) out.push({ label: shared ? `${label} (joint)` : label, value: show(mine as never) });
   }
   if (r.hatTricks.some((x) => x.key === key && x.inARow >= 3)) out.push({ label: 'Hat-trick', value: String(r.hatTricks.filter((x) => x.key === key && x.inARow >= 3).length) + '×' });
   return out;

@@ -3,19 +3,19 @@ import { StyleSheet, Text, View } from 'react-native';
 import { matchState, oversText } from '../engine/engine.ts';
 import { playerOfTheMatch, type SeriesState } from '../engine/stats.ts';
 import type { Match } from '../engine/types.ts';
-import { colors, font, hero, ownTeamTheme, radius, space, type } from '../theme.ts';
+import { colors, font, ownTeamTheme, radius, space, type } from '../theme.ts';
 import { PlayerAvatar } from './Avatar.tsx';
 import { Pulse, PopIn } from './motion.tsx';
 import { TeamCrest } from './TeamCrest.tsx';
 import { IconButton, PressableScale } from './ui.tsx';
 
-// Pieces shared by the Home and Series screens: the match ticket, the series track and the trophy race.
+// Pieces shared by the Home and Series screens: the match ticket and the series timeline.
 
 /**
  * The colour a side is drawn in: its own theme, else one of the two data colours (cyan, purple). Never the app's green,
  * which is kept for what you can tap.
  */
-export const sideInk = (name: string, index: 0 | 1, _onHero?: boolean) => ownTeamTheme(name)?.accent ?? (index === 0 ? colors.cyan : colors.violet);
+const sideInk = (name: string, index: 0 | 1) => ownTeamTheme(name)?.accent ?? (index === 0 ? colors.cyan : colors.violet);
 
 /** A side's colour as text: its theme's readable ink, else the label colour. */
 export const sideText = (name: string) => ownTeamTheme(name)?.ink ?? colors.text;
@@ -46,7 +46,7 @@ const initialled = (name: string) => {
 
 /**
  * A finished (or running) match as a compact ticket: a line of facts, both sides with their crests and their scores
- * big, the winner in its own colour, then the result in two tones and the Man of the Match as a chip. `label` replaces
+ * big, the winner in its own colour, then the result in two tones and the Player of the Match as a chip. `label` replaces
  * the facts line; `onMore` adds the ... button.
  */
 export function MatchTicket({
@@ -73,7 +73,7 @@ export function MatchTicket({
   const [who, how] = state.result ? splitResult(state.result, match.teams.map((t) => t.name)) : ['In progress', ''];
   const spoken =
     accessibilityLabel ??
-    `${sides.map((inn) => `${inn.battingTeam.name} ${inn.runs} for ${inn.wickets}`).join(', ')}. ${state.result ?? 'In progress'}${mom ? `. Man of the Match ${mom.name}` : ''}`;
+    `${sides.map((inn) => `${inn.battingTeam.name} ${inn.runs} for ${inn.wickets}`).join(', ')}. ${state.result ?? 'In progress'}${mom ? `. Player of the Match ${mom.name}` : ''}`;
   const facts = label ?? `${shortDate(match.createdAt)} · ${match.rules.overs} overs`;
   return (
     <View style={[styles.wrap, fill && { flex: 1 }]}>
@@ -134,7 +134,8 @@ export function MatchTicket({
         <View style={[styles.foot, onMore && { paddingRight: 40 }]}>
           <Text numberOfLines={1} style={styles.resultWho}>
             <Text style={winnerName ? { color: sideText(winnerName) } : null}>{winnerName && who === winnerName ? shortSide(who, match.teams.map((t) => t.name)) : who}</Text>
-            {how ? <Text style={styles.resultHow}> {how}</Text> : null}
+            {/* "won by 3 wickets" reads as "by 3 wickets": the bold side and its stripe already say who won. */}
+            {how ? <Text style={styles.resultHow}> {how.replace(/^won by /, 'by ')}</Text> : null}
           </Text>
           {mom && (
             <View style={styles.mom}>
@@ -156,132 +157,19 @@ export function MatchTicket({
   );
 }
 
-/**
- * A capsule for each match of a series, filled in the colour of the side that won it, empty for those still to play.
- * Reads the story of the series at a glance. Ended early: only the matches played.
- */
-export function SeriesTrack({ series, height = 8 }: { series: SeriesState; height?: number }) {
-  const numbers = series.ended ? series.matches.map((x) => x.series!.number) : Array.from({ length: series.slots }, (_, i) => i + 1);
-  return (
-    <View style={styles.track}>
-      {numbers.map((no) => {
-        const m = series.matches.find((x) => x.series!.number === no);
-        const st = m ? matchState(m) : null;
-        const winner = st?.result ? m!.teams.find((t) => t.id === st.winner)?.name ?? 'tie' : null;
-        const idx = winner && winner !== 'tie' ? (winner.trim().toLowerCase() === series.teams[0].trim().toLowerCase() ? 0 : 1) : 0;
-        return (
-          <PopIn key={no} style={{ flex: 1 }}>
-            <View
-              accessibilityLabel={`Match ${no}: ${winner === null ? (m ? 'in progress' : 'to play') : winner === 'tie' ? 'tied' : `${winner} won`}`}
-              style={[
-                { height, borderRadius: height / 2 },
-                winner === null
-                  ? m
-                    ? { borderWidth: 1.5, borderColor: colors.danger }
-                    : { backgroundColor: colors.inset }
-                  : winner === 'tie'
-                    ? { backgroundColor: colors.faint }
-                    : { backgroundColor: sideInk(winner, idx as 0 | 1) },
-              ]}
-            />
-          </PopIn>
-        );
-      })}
-    </View>
-  );
-}
-
-/**
- * The race to the trophy: a row per side, its crest, its name and a capsule per win it needs, filled in its colour as it
- * wins. Reads at a glance who is ahead and how far each is from taking the series.
- */
-export function TrophyRace({ series, onHero }: { series: SeriesState; onHero?: boolean }) {
-  // The wins set out for (3 of a best of 5), or more once a side has gone past them. Ended: the boxes run to the
-  // winner's tally, so the side that took it shows a full row.
-  const need = series.ended ? Math.max(1, ...series.wins) : Math.max(Math.floor(series.of / 2) + 1, ...series.wins);
-  const textColor = onHero ? hero.text : colors.text;
-  const dim = onHero ? hero.muted : colors.muted;
-  return (
-    <View style={{ gap: space.md }}>
-      {series.teams.map((name, i) => {
-        const wins = series.wins[i];
-        const ink = sideInk(name, i as 0 | 1, onHero);
-        const leading = series.played > 0 && wins > series.wins[1 - i];
-        return (
-          <View key={i} style={styles.raceRow} accessibilityLabel={`${name}: ${wins} of ${need} wins needed`}>
-            <TeamCrest name={name} size={26} />
-            <View style={{ flex: 1, minWidth: 0, gap: 6 }}>
-              <Text numberOfLines={1} style={[styles.raceName, { color: leading ? textColor : dim }]}>
-                {name}
-              </Text>
-              <View style={styles.raceBar}>
-                {Array.from({ length: need }, (_, k) => (
-                  <PopIn key={k} style={{ flex: 1 }}>
-                    <View style={[styles.raceCell, k < wins ? { backgroundColor: ink } : { backgroundColor: onHero ? hero.ink(0.12) : colors.inset }]} />
-                  </PopIn>
-                ))}
-              </View>
-            </View>
-            <Text style={[styles.raceCount, { color: leading ? textColor : dim }]}>
-              {wins}
-              <Text style={{ color: onHero ? hero.faint : colors.faint, fontSize: 13 }}>/{need}</Text>
-            </Text>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
-
-/**
- * The series page's race, drawn as one: the two sides at either end, their wins filling in towards the trophy in the
- * middle (first to it takes the series), then the matches as a timeline, each one played wearing the winner's crest.
- */
+/** The series page's timeline: the wins it takes, then every match, each one played wearing the winner's crest. */
 export function SeriesRace({ series }: { series: SeriesState }) {
   const need = series.ended ? Math.max(1, ...series.wins) : Math.max(Math.floor(series.of / 2) + 1, ...series.wins);
   const numbers = series.ended ? series.matches.map((x) => x.series!.number) : Array.from({ length: series.slots }, (_, i) => i + 1);
   const ink = (i: 0 | 1) => sideInk(series.teams[i], i);
-  const lead = series.wins[0] === series.wins[1] ? null : series.wins[0] > series.wins[1] ? 0 : 1;
-  // The leader on the left, as on the hero above.
-  const [L, R]: [0 | 1, 0 | 1] = lead === 1 ? [1, 0] : [0, 1];
-  const half = (i: 0 | 1, right: boolean) => (
-    <View style={[styles.rcHalf, right && { flexDirection: 'row-reverse' }]}>
-      {Array.from({ length: need }, (_, k) => (
-        <PopIn key={k} style={{ flex: 1 }}>
-          <View style={[styles.rcCell, k < series.wins[i] ? { backgroundColor: ink(i) } : null]} />
-        </PopIn>
-      ))}
-    </View>
-  );
-  const side = (i: 0 | 1, right: boolean) => (
-    <View style={[styles.rcSide, right && { alignItems: 'flex-end' }]} accessibilityLabel={`${series.teams[i]}: ${series.wins[i]} of ${need} wins`}>
-      <View style={[styles.rcTop, right && { flexDirection: 'row-reverse' }]}>
-        <TeamCrest name={series.teams[i]} size={40} />
-        <Text style={[styles.rcWins, { color: lead === null || lead === i ? ink(i) : colors.faint }]}>{series.wins[i]}</Text>
-      </View>
-      <Text numberOfLines={1} style={[styles.rcName, right && { textAlign: 'right' }]}>
-        {series.teams[i]}
-      </Text>
-    </View>
-  );
   return (
     <View style={{ gap: space.lg }}>
-      <View style={styles.rcHead}>
-        {side(L, false)}
-        <View style={styles.rcMid}>
-          <View style={styles.rcCup}>
-            <Icon name="trophy" size={20} color={colors.gold} />
-          </View>
-          <Text style={styles.rcFirst}>{series.ended ? 'Final' : `First to ${need}`}</Text>
+      <View style={styles.rcMid}>
+        <View style={styles.rcCup}>
+          <Icon name="trophy" size={20} color={colors.gold} />
         </View>
-        {side(R, true)}
+        <Text style={styles.rcFirst}>{series.ended ? 'Final' : `First to ${need}`}</Text>
       </View>
-      <View style={styles.rcTrack}>
-        {half(L, false)}
-        <View style={styles.rcGoal} />
-        {half(R, true)}
-      </View>
-      <View style={styles.rcRule} />
       {/* The matches as a timeline: a line through them, each played one in the winner's ring with their crest. */}
       <View style={styles.rcLine}>
         <View style={styles.rcThread} />
@@ -314,19 +202,9 @@ export function SeriesRace({ series }: { series: SeriesState }) {
 }
 
 const styles = StyleSheet.create({
-  rcHead: { flexDirection: 'row', alignItems: 'flex-start' },
-  rcSide: { flex: 1, minWidth: 0, gap: 6 },
-  rcTop: { flexDirection: 'row', alignItems: 'center', gap: 10 },
-  rcWins: { fontSize: 44, lineHeight: 48, letterSpacing: -1.6, ...font.heavy, ...type.num },
-  rcName: { color: colors.text, fontSize: 15, ...font.semibold },
   rcMid: { alignItems: 'center', gap: 6, paddingHorizontal: space.sm, paddingTop: 2 },
   rcCup: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.goldDim },
   rcFirst: { color: colors.muted, fontSize: 12, ...font.semibold },
-  rcTrack: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  rcHalf: { flex: 1, flexDirection: 'row', gap: 4 },
-  rcCell: { height: 10, borderRadius: 5, backgroundColor: 'rgba(120,120,128,0.16)' },
-  rcGoal: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.gold },
-  rcRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   rcLine: { flexDirection: 'row', justifyContent: 'space-between' },
   rcThread: { position: 'absolute', left: 20, right: 20, top: 19, height: 2, borderRadius: 1, backgroundColor: 'rgba(120,120,128,0.18)' },
   rcStop: { alignItems: 'center', gap: 6, width: 40 },
@@ -365,10 +243,4 @@ const styles = StyleSheet.create({
   mom: { flexDirection: 'row', alignItems: 'center', gap: 4, maxWidth: '42%', height: 26, paddingLeft: 4, paddingRight: 10, borderRadius: radius.pill, backgroundColor: colors.goldDim },
   momName: { flexShrink: 1, color: colors.text, fontSize: 12, ...font.semibold },
   more: { position: 'absolute', right: 6, bottom: 2 },
-  track: { flexDirection: 'row', gap: 4 },
-  raceRow: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  raceName: { fontSize: 15, ...font.semibold },
-  raceBar: { flexDirection: 'row', gap: 4 },
-  raceCell: { height: 8, borderRadius: 4 },
-  raceCount: { minWidth: 34, textAlign: 'right', ...font.heavy, fontSize: 20, letterSpacing: -0.4, ...type.num },
 });

@@ -338,7 +338,7 @@ test('player of the match', () => {
   assert.equal(potm.summary, '3/0');
 });
 
-test('man of the match goes to the winners unless a loser did half as much again, and can be picked by hand', () => {
+test('player of the match goes to the winners unless a loser did half as much again, and can be picked by hand', () => {
   // A: 12 off the first over, then 12 more. B chase 25 and fall short, but b1 hits 20.
   let m = start(setup({ overs: 2 }));
   m = play(m, ball(2), ball(2), ball(2), ball(2), ball(2), ball(2), { type: 'bowler', bowler: 'b2' }, ball(2), ball(2), ball(2), ball(2), ball(2), ball(2));

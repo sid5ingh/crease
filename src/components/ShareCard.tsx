@@ -109,7 +109,7 @@ function Card({ match, all }: { match: Match; all: Match[] }) {
         <LinearGradient colors={[C.brass, C.brassDeep]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={styles.mom}>
           <Icon name="star" size={20} color={C.ink} />
           <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={styles.momLabel}>MAN OF THE MATCH</Text>
+            <Text style={styles.momLabel}>PLAYER OF THE MATCH</Text>
             <Text style={styles.momName} numberOfLines={1}>
               {mom.name}
             </Text>
@@ -177,7 +177,6 @@ const styles = StyleSheet.create({
   frame: { borderRadius: 20, padding: 4, backgroundColor: 'rgba(221,182,110,0.35)', boxShadow: '0px 18px 40px rgba(0,0,0,0.35)' },
   sheetNote: { color: colors.muted, fontSize: 13, ...font.medium, textAlign: 'center' },
   card: { width: 320, height: 420, backgroundColor: C.bg, borderRadius: 18, padding: 20, overflow: 'hidden' },
-  brassEdge: { position: 'absolute', left: 0, right: 0, top: 0, height: 3, backgroundColor: C.brass },
   top: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   brand: { ...font.posterBlack, fontSize: 16, letterSpacing: 2.5, color: C.text },
   date: { marginLeft: 'auto', color: C.muted, ...font.semibold, fontSize: 11 },

@@ -144,7 +144,7 @@ export default function Compare() {
   const insets = useSafeAreaInsets();
   const edge = useFloodEdge(insets.top + 380);
   const { a: aKey, b: bKey } = useLocalSearchParams<{ a: string; b?: string }>();
-  const { matches } = useMatches();
+  const { matches, ready } = useMatches();
   const { squad } = useSquad();
   const careers = useMemo(() => careerStats(matches), [matches, squad]);
   // Opened with nobody (or someone unknown), the first player is picked here too, so the page is never a dead end.
@@ -164,6 +164,8 @@ export default function Compare() {
   const colBRaw = teamTheme(b?.team).accent;
   const colB = colBRaw === colA ? colors.cyan : colBRaw;
   const tint = FIELD;
+  // Until the matches have loaded there is no one to list yet: a plain screen, not "no one matches".
+  if (!ready) return <Screen>{null}</Screen>;
 
   // Side by side on a tablet or laptop: overall over batting beside bowling over fielding, the two columns the same
   // number of lines, so they end level.
@@ -209,7 +211,8 @@ export default function Compare() {
   const topBar = (
     <View style={styles.topBar}>
       <GlassButton icon="chevron-back" label="Back" onPress={back} />
-      <Text style={styles.topTitle}>Compare</Text>
+      {/* Before anyone is picked the big title says Compare; this small one only once it has moved on to the players. */}
+      {a ? <Text style={styles.topTitle}>Compare</Text> : null}
       <View style={{ width: 44 }} />
     </View>
   );
@@ -228,7 +231,7 @@ export default function Compare() {
           <Page max={980}>
             {topBar}
             {!a ? (
-              <BigTitle onTint title="Pick two" sub="side by side" style={{ marginTop: space.md }} />
+              <BigTitle onTint title="Compare" sub="pick two players" style={{ marginTop: space.md }} />
             ) : !facing || !b ? (
               <View style={styles.pickHero}>
                 <Glass tone="onColor" style={[styles.disc, { width: 88, height: 88, borderRadius: 44 }]}>

@@ -69,7 +69,7 @@ function matchNumbers(state: MatchState) {
   return { fours, sixes, balls, dots, extras, runs, bigOver };
 }
 
-/** The highlights: Man of the Match on a brass plaque, then the best with bat and ball, the best stand and the numbers. */
+/** The highlights: Player of the Match on a brass plaque, then the best with bat and ball, the best stand and the numbers. */
 function highlights(match: Match, state: MatchState) {
   const main = state.innings.slice(0, 2);
   const bat = main
@@ -92,7 +92,7 @@ function highlights(match: Match, state: MatchState) {
   if (stand && stand.runs)
     tiles.push(`<div class="hl"><div class="hl-k">Best stand</div><div class="hl-n">${stand.runs}<small> (${stand.balls})</small></div><div class="hl-s">${stand.batters.filter(Boolean).map((id) => esc(playerName(match, id!))).join(' &amp; ')}</div></div>`);
   const mom = potm
-    ? `<div class="mom"><div class="mom-face">${face(potm.name, 'big')}<span class="mom-medal">★</span></div><div class="mom-body"><div class="mom-k">✦ Man of the match ✦</div><div class="mom-name">${esc(potm.name)}</div><div class="mom-team">${crest(potm.team, 14)}${esc(potm.team)}</div><div class="mom-s">${esc(potm.summary)}</div></div></div>`
+    ? `<div class="mom"><div class="mom-face">${face(potm.name, 'big')}<span class="mom-medal">★</span></div><div class="mom-body"><div class="mom-k">✦ Player of the match ✦</div><div class="mom-name">${esc(potm.name)}</div><div class="mom-team">${crest(potm.team, 14)}${esc(potm.team)}</div><div class="mom-s">${esc(potm.summary)}</div></div></div>`
     : '';
   const numbers = [
     ['Runs', n.runs],
@@ -550,8 +550,8 @@ ${REPORT_HEAD}${MATCH_STYLE}</head>
 
 
 /**
- * A series in one report: the scoreline and who won it, the trophy and Man of the Series, the series in numbers, every
- * result with its Man of the Match, the leading run-scorers and wicket-takers, and the best days with bat and ball.
+ * A series in one report: the scoreline and who won it, the trophy and Player of the Series, the series in numbers, every
+ * result with its Player of the Match, the leading run-scorers and wicket-takers, and the best days with bat and ball.
  * Each match's own scorecard is exported from that match.
  */
 export function seriesReportHtml(seriesMatches: Match[], photos: Photos = {}): string {
@@ -575,12 +575,12 @@ export function seriesReportHtml(seriesMatches: Match[], photos: Photos = {}): s
     })
     .join('<div class="vs">v</div>');
 
-  // The trophy (once it's ended) and Man of the Series, side by side.
+  // The trophy (once it's ended) and Player of the Series, side by side.
   const cup = s.over
     ? `<div class="mom"><div class="cup">🏆</div><div class="mom-body"><div class="mom-k">✦ ${s.winner ? 'Series winners' : 'Series drawn'} ✦</div><div class="mom-name">${s.winner ? esc(s.winner) : `${esc(s.teams[0])} &amp; ${esc(s.teams[1])}`}</div><div class="mom-s">${s.winner ? `Won ${hi}–${lo}` : `Level ${hi}–${lo}`} · ${s.played} match${s.played === 1 ? '' : 'es'}</div></div></div>`
     : `<div class="mom open"><div class="cup">🏆</div><div class="mom-body"><div class="mom-k">Series still on</div><div class="mom-name">${leadIdx === null ? `Level ${hi}–${lo}` : `${esc(s.teams[leadIdx])} lead ${hi}–${lo}`}</div><div class="mom-s">The trophy goes to whoever has more wins when it ends</div></div></div>`;
   const mos = s.best
-    ? `<div class="mom"><div class="mom-face">${face(s.best.name, 'big')}<span class="mom-medal">★</span></div><div class="mom-body"><div class="mom-k">✦ Man of the series${s.over ? '' : ' so far'} ✦</div><div class="mom-name">${esc(s.best.name)}</div><div class="mom-team">${crest(s.best.team, 14)}${esc(s.best.team)}</div><div class="mom-s">${esc(s.best.summary)}</div></div></div>`
+    ? `<div class="mom"><div class="mom-face">${face(s.best.name, 'big')}<span class="mom-medal">★</span></div><div class="mom-body"><div class="mom-k">✦ Player of the series${s.over ? '' : ' so far'} ✦</div><div class="mom-name">${esc(s.best.name)}</div><div class="mom-team">${crest(s.best.team, 14)}${esc(s.best.team)}</div><div class="mom-s">${esc(s.best.summary)}</div></div></div>`
     : '';
 
   // The series in numbers.
@@ -599,7 +599,7 @@ export function seriesReportHtml(seriesMatches: Match[], photos: Photos = {}): s
     .map(([k, v]) => `<div class="num"><div class="num-v">${v}</div><div class="num-k">${k}</div></div>`)
     .join('');
 
-  // Every match: both scores, the result and the Man of the Match.
+  // Every match: both scores, the result and the Player of the Match.
   const scoreOf = (st: MatchState, teamId: string) => {
     const x = st.innings.slice(0, 2).find((i) => i.battingTeam.id === teamId && i.legalBalls + i.runs > 0);
     return x ? `${x.runs}/${x.wickets} <small>(${oversText(x.legalBalls)})</small>` : '–';
@@ -675,7 +675,7 @@ export function seriesReportHtml(seriesMatches: Match[], photos: Photos = {}): s
 
     <div class="s-title">Results</div>
     <div class="sheet"><table class="res">
-      <thead><tr><th class="mn">#</th><th class="dt">Date</th><th class="sc">${esc(s.teams[0])}</th><th class="sc">${esc(s.teams[1])}</th><th class="rs">Result</th><th class="pm">Man of the match</th></tr></thead>
+      <thead><tr><th class="mn">#</th><th class="dt">Date</th><th class="sc">${esc(s.teams[0])}</th><th class="sc">${esc(s.teams[1])}</th><th class="rs">Result</th><th class="pm">Player of the match</th></tr></thead>
       <tbody>${results}</tbody>
     </table></div>
 

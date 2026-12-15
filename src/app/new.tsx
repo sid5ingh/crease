@@ -3,7 +3,6 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, KeyboardAvoidingView, PanResponder, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { LinearGradient } from 'expo-linear-gradient';
 import { BigTitle, Button, Card, Chip, IconButton, PressableScale, Screen, Segmented, Stepper, tap, useToast, WideHead } from '../components/ui.tsx';
 import { AFTER_FLOOD, Flood, Glass, GlassButton, useFloodEdge, FloodZone } from '../components/Glass.tsx';
 import { TeamCrest } from '../components/TeamCrest.tsx';
@@ -19,7 +18,7 @@ import { DEFAULT_TEAMS, HOUSE_RULES } from '../engine/squad.ts';
 import { fillSides, strengths } from '../engine/teams.ts';
 import { useSquad } from '../store/squad.ts';
 import { useAccess } from '../store/sync.tsx';
-import { colors, edge, radius, space, font, ownTeamTheme, type, FIELD } from '../theme.ts';
+import { colors, edge, radius, space, font, type, FIELD } from '../theme.ts';
 
 /** `captain` and `keeper` are indexes into `players`. */
 type Draft = { name: string; players: string[]; captain?: number; keeper?: number };
@@ -116,9 +115,6 @@ function Grip({ index, compact, onStart, onMove, onEnd }: { index: number; compa
   );
 }
 
-/** A side's colour on this page: its own, or a shade of the pitch. */
-const sideColour = (name: string, side: 0 | 1) => ownTeamTheme(name)?.accent ?? FIELD[side];
-
 /** The lengths most matches are played at, one tap each; any other is a step away. */
 const OVERS = [5, 6, 8, 10, 12, 15, 20];
 
@@ -137,21 +133,21 @@ function StepHead({ n, title, sub, flush, top }: { n: number; title: string; sub
   );
 }
 
-/** One side as a big card in its colour: the crest on glass, the name, how many are named. */
-function SideCard({ name, colour, count, named }: { name: string; colour: string; count: number; named: number }) {
+/** One side as a glass card on the pitch green (team colours are for team pages): the crest, the name, how many are named. */
+function SideCard({ name, count, named }: { name: string; count: number; named: number }) {
   return (
-    <View style={styles.sideCard} accessibilityLabel={`${name}, ${count} players`}>
-      <LinearGradient colors={[colour, colour]} style={StyleSheet.absoluteFill} />
-      <LinearGradient pointerEvents="none" colors={['rgba(255,255,255,0.12)', 'rgba(0,0,0,0.28)']} style={StyleSheet.absoluteFill} />
-      <Glass tone="onColor" style={styles.sideDisc}>
-        <TeamCrest name={name} size={52} />
+    <View accessible accessibilityLabel={`${name}, ${count} players`}>
+      <Glass tone="onColor" style={styles.sideCard}>
+        <Glass tone="onColor" style={styles.sideDisc}>
+          <TeamCrest name={name} size={52} />
+        </Glass>
+        <Text style={styles.sideCardName} numberOfLines={2}>
+          {name}
+        </Text>
+        <Text style={styles.sideCardMeta} numberOfLines={1}>
+          {named > 0 && named < count ? `${named} of ${count} named` : `${count} players`}
+        </Text>
       </Glass>
-      <Text style={styles.sideCardName} numberOfLines={2}>
-        {name}
-      </Text>
-      <Text style={styles.sideCardMeta} numberOfLines={1}>
-        {named > 0 && named < count ? `${named} of ${count} named` : `${count} players`}
-      </Text>
     </View>
   );
 }
@@ -164,7 +160,6 @@ function FaceOff({ names, teams }: { names: string[]; teams: [Draft, Draft] }) {
         <View key={i} style={{ flex: 1, minWidth: 0 }}>
           <SideCard
             name={names[i]}
-            colour={sideColour(names[i], i)}
             count={teams[i].players.length}
             named={teams[i].players.filter((p) => p.trim()).length}
           />
@@ -294,7 +289,7 @@ function TeamEditor({
       >
         <Icon name="people" size={18} color={colors.muted} />
         <Text style={styles.squadText}>
-          {named === 0 ? `${draft.players.length} players · add names` : `${named} of ${draft.players.length} named`}
+          {named === 0 ? `${draft.players.length} players · add names` : named < draft.players.length ? `${named} of ${draft.players.length} named` : `${named} players`}
         </Text>
         <Icon name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.muted} />
       </Pressable>
@@ -484,6 +479,7 @@ function NewMatchScreen() {
   const toast = useToast();
   // The toss happens out in the middle once the sides are set: Start match opens it.
   const [tossing, setTossing] = useState(false);
+  const [otherOvers, setOtherOvers] = useState(false);
   // No scrolling while a player row is being dragged.
   const [locked, setLocked] = useState(false);
 
@@ -620,9 +616,27 @@ function NewMatchScreen() {
         : 'The usual sides. Then the toss.';
   // The big title's grey second line: how things stand.
   const headTwo = ongoing?.next ? ongoing.name : fresh && source ? 'Same two sides' : source ? 'Same sides again' : 'Sides, overs, toss';
+  // Opened plainly (the + button) while these two sides still have a series to finish: its next match is offered first,
+  // so it isn't scored as a one-off by mistake.
+  const pending = !continueSeries && !auction && !sides && !rematch ? openSeriesBetween(matches, names[0], names[1]).find((x) => x.next) : undefined;
+  const pendingLast = pending?.matches[pending.matches.length - 1];
   // One match or a series: not offered when this is the next match of one.
   const kindPicker = ongoing?.next ? null : (
     <View style={{ gap: space.md }}>
+      {pending && pendingLast && (
+        <PressableScale scaleTo={0.98} onPress={() => router.replace({ pathname: '/new', params: { rematch: pendingLast.id, series: 'next' } })} accessibilityLabel={`Play match ${pending.next} of ${pending.name}`}>
+          <Card style={styles.pending}>
+            <Icon name="trophy-outline" size={20} color={colors.gold} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={styles.pendingTitle} numberOfLines={1}>
+                {pending.name} · match {pending.next} to play
+              </Text>
+              <Text style={styles.help}>Play it as match {pending.next}, not a one-off.</Text>
+            </View>
+            <Icon name="chevron-forward" size={16} color={colors.faint} />
+          </Card>
+        </PressableScale>
+      )}
       <Segmented
         value={kind}
         onChange={setKind}
@@ -654,7 +668,7 @@ function NewMatchScreen() {
           />
           {/* The example name sits here, not in the field, where a narrow column would cut it off. */}
           <Text style={[styles.help, { marginLeft: 0 }]}>
-            E.g. {names[0]} vs {names[1]} Cup. It runs until you end it, and goes to the side with more wins; Man of the Series is picked across every match.
+            E.g. {names[0]} vs {names[1]} Cup. It runs until you end it, and goes to the side with more wins; Player of the Series is picked across every match.
           </Text>
           {stillOpen.map((o) => {
             const [hi, lo] = [Math.max(...o.wins), Math.min(...o.wins)];
@@ -737,12 +751,28 @@ function NewMatchScreen() {
           </PressableScale>
         );
       })}
+      <PressableScale
+        accessibilityLabel="Other length"
+        accessibilityState={{ selected: otherOvers }}
+        scaleTo={0.92}
+        wrapStyle={styles.oversCell}
+        onPress={() => setOtherOvers(!otherOvers)}
+        style={[styles.oversChip, otherOvers && styles.oversChipOn]}
+      >
+        <Text style={[styles.oversNum, otherOvers && { color: colors.bg }]}>…</Text>
+        <Text style={[styles.oversUnit, otherOvers && { color: colors.bg, opacity: 0.7 }]}>other</Text>
+      </PressableScale>
     </View>
   );
   const formatCard = (
     <Card style={{ paddingVertical: space.sm, borderRadius: 24 }}>
-      <Stepper label="Overs" hint="Any length, per innings" value={rules.overs} min={1} max={50} onChange={(overs) => setRules((r) => ({ ...r, overs }))} />
-      <View style={styles.divider} />
+      {/* Any other length, only once asked for: the chips above cover the usual ones. */}
+      {otherOvers && (
+        <>
+          <Stepper label="Overs" hint="Per innings" value={rules.overs} min={1} max={50} onChange={(overs) => setRules((r) => ({ ...r, overs }))} />
+          <View style={styles.divider} />
+        </>
+      )}
       <Stepper label="Players" hint="Per side" value={size} min={2} max={11} onChange={setSizeAll} />
       {(() => {
         // Can the side bowl the whole innings under the limit?
@@ -755,20 +785,6 @@ function NewMatchScreen() {
           </Text>
         ) : null;
       })()}
-    </Card>
-  );
-  // The toss is the last step: Start opens it, out in the middle.
-  const tossCard = (
-    <Card style={styles.tossCard}>
-      <View style={styles.tossCoin}>
-        <Icon name="disc" size={26} color={colors.gold} />
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <Text style={styles.tossTitle}>Out in the middle</Text>
-        <Text style={styles.tossBody}>
-          Start takes you to the toss: say who won it, or flip a coin here, and the winner chooses to bat or bowl.
-        </Text>
-      </View>
     </Card>
   );
   const startLabel = ongoing?.next ? `Start match ${ongoing.next}` : kind === 'series' ? 'Start the series' : 'Start match';
@@ -839,8 +855,6 @@ function NewMatchScreen() {
                     {oversChips}
                     {formatCard}
                     {commonCard}
-                    <StepHead n={3} title="The toss" />
-                    {tossCard}
                   </View>
                 ) : (
                   <View>
@@ -853,7 +867,6 @@ function NewMatchScreen() {
                       </View>
                       <View style={{ gap: space.md }}>
                         {commonCard}
-                        {tossCard}
                       </View>
                     </Columns>
                   </View>
@@ -870,7 +883,6 @@ function NewMatchScreen() {
                   <GlassButton icon="chevron-back" label="Back" onPress={back} />
                 </View>
                 <BigTitle onTint title={headTitle} sub={headTwo} />
-                <Text style={styles.heroLine}>{headSub}</Text>
                 <FaceOff names={names} teams={teams} />
               </FloodZone>
 
@@ -892,8 +904,6 @@ function NewMatchScreen() {
                 {formatCard}
               </View>
 
-              <StepHead n={3} title="The toss" sub="then play" />
-              {tossCard}
             </>
           )}
         </ScrollView>
@@ -938,6 +948,8 @@ function NewMatchScreen() {
 }
 
 const styles = StyleSheet.create({
+  pending: { flexDirection: 'row', alignItems: 'center', gap: space.md },
+  pendingTitle: { color: colors.text, fontSize: 16, ...font.semibold },
   noAccess: { color: colors.text, fontSize: 17, ...font.semibold, lineHeight: 23 },
   pasteBox: { gap: space.sm, marginTop: space.sm },
   // 44 tall, and a little wider to the thumb than it looks (hitSlop), so C, WK and ⇅ are easy to hit.
@@ -979,7 +991,6 @@ const styles = StyleSheet.create({
   },
   // On the flood: Back on glass, the two-tone title, a line on what's next, and the sides facing off.
   topBar: { flexDirection: 'row', alignItems: 'center', marginBottom: space.lg },
-  heroLine: { color: 'rgba(255,255,255,0.86)', fontSize: 15, lineHeight: 20, ...font.medium, marginTop: space.md },
   faceOff: { flexDirection: 'row', gap: space.md, marginTop: space.xl },
   sideCard: { borderRadius: 28, overflow: 'hidden', alignItems: 'center', paddingVertical: space.xl, paddingHorizontal: space.md, gap: space.sm, minHeight: 196, borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.35)', boxShadow: '0px 12px 30px rgba(0,0,0,0.22)' },
   sideDisc: { width: 84, height: 84, borderRadius: 42, alignItems: 'center', justifyContent: 'center', marginBottom: space.xs },
@@ -1012,10 +1023,6 @@ const styles = StyleSheet.create({
   oversChipOn: { backgroundColor: colors.text },
   oversNum: { color: colors.text, fontSize: 30, lineHeight: 34, ...font.heavy, letterSpacing: -1, ...type.num },
   oversUnit: { color: colors.faint, fontSize: 12, ...font.medium, marginTop: -2 },
-  tossCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: 24 },
-  tossCoin: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.goldDim, alignItems: 'center', justifyContent: 'center' },
-  tossTitle: { color: colors.text, fontSize: 17, ...font.semibold },
-  tossBody: { color: colors.muted, fontSize: 13, lineHeight: 18, ...font.regular, marginTop: 2 },
   // The two sides side by side, the vs badge riding on the seam between them.
   sides: { flexDirection: 'row', gap: space.xl, alignItems: 'flex-start' },
   side: { flex: 1, minWidth: 0 },

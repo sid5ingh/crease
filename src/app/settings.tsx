@@ -10,7 +10,7 @@ import { SeamDivider } from '../components/cricket.tsx';
 import { ExportSheet } from '../components/ExportSheet.tsx';
 import { Columns, Page, useLayout } from '../components/layout.tsx';
 import { Rise } from '../components/motion.tsx';
-import { BigTitle, Button, Card, Chip, IconButton, PressableScale, Screen, ToggleRow, useToast, WideHead, type IconName } from '../components/ui.tsx';
+import { BigTitle, Button, Card, IconButton, PressableScale, Screen, ToggleRow, useToast, WideHead, type IconName } from '../components/ui.tsx';
 import { useMatches } from '../store/matches.tsx';
 import { applyAppearance, usePrefs, type Appearance } from '../store/prefs.ts';
 import { useMatchFiles } from '../store/useMatchFiles.ts';
@@ -116,7 +116,7 @@ export default function SettingsScreen() {
   const { prefs, setPrefs } = usePrefs();
   const { matches } = useMatches();
   const toast = useToast();
-  const { exportEverything, exportAs, exportRecordBook, importFile } = useMatchFiles(toast.show);
+  const { exportEverything, exportAs, importFile } = useMatchFiles(toast.show);
   const [exporting, setExporting] = useState(false);
   const { admin } = useAccess();
   const { user } = useClubSync();
@@ -171,14 +171,6 @@ export default function SettingsScreen() {
         <SeamDivider />
         <DataRow icon="document-text-outline" title="Share matches" body="As a PDF, a picture or a match file.">
           <Button variant="ghost" label="Export…" icon="share-social-outline" disabled={!matches.length} onPress={() => setExporting(true)} />
-        </DataRow>
-        <SeamDivider />
-        <DataRow icon="trophy-outline" title="Record book" body="Every record from every match.">
-          <View style={styles.chips}>
-            <Chip icon="document-text-outline" label="PDF" disabled={!matches.length} onPress={() => void exportRecordBook('pdf')} />
-            <Chip icon="image-outline" label="Picture" disabled={!matches.length} onPress={() => void exportRecordBook('image')} />
-            <Chip icon="swap-horizontal" label="File" disabled={!matches.length} onPress={() => void exportRecordBook('file')} />
-          </View>
         </DataRow>
         {admin && (
           <>
@@ -293,15 +285,11 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
   header: { flexDirection: 'row', paddingHorizontal: space.lg, paddingVertical: space.sm },
-  title: { ...font.bold, fontSize: 34, lineHeight: 41, color: colors.text, letterSpacing: 0.4 },
   note: { color: colors.muted, fontSize: 13, ...font.regular, lineHeight: 19 },
-  tileTitle: { color: colors.muted, fontSize: 15, ...font.bold },
-  tileHint: { color: colors.faint, fontSize: 11, ...font.medium, paddingHorizontal: 4, paddingBottom: 4 },
   dataRow: { gap: space.sm },
   dataHead: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
   dataTitle: { color: colors.text, fontSize: 15, ...font.bold },
   backupLine: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  chips: { flexDirection: 'row', gap: space.sm, flexWrap: 'wrap' },
   about: { flexDirection: 'row', alignItems: 'center', gap: space.lg, padding: space.lg, borderRadius: radius.lg, overflow: 'hidden', backgroundColor: colors.surface },
   aboutName: { color: colors.text, ...font.heavy, fontSize: 22, letterSpacing: -0.4 },
   aboutSub: { color: colors.muted, fontSize: 13, ...font.regular, marginTop: 2 },
