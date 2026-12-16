@@ -363,7 +363,7 @@ export function records(matches: Match[]) {
     highScores: top(scores, (x) => x.runs * 1000 - x.balls),
     bestBowling: top(bowling, (x) => x.wickets * 1000 - x.runs),
     fastest: top(
-      scores.filter((x) => x.balls >= 15),
+      scores.filter((x) => x.balls >= 10),
       (x) => x.runs / x.balls,
     ),
     // Fewest balls first; a tie goes to the bigger innings.

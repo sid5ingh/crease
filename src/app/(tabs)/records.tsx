@@ -320,7 +320,7 @@ export default function Records() {
     { key: 'sr', label: 'Best strike rate (30+ balls)', icon: 'speedometer', items: r.bestStrikeRate.map((x) => ({ title: x.name, sub: x.sub, value: x.rate, display: x.rate.toFixed(0), unit: ' SR', avatar: x.name, onPress: openPlayer(x.key) })) },
     {
       key: 'fast',
-      label: 'Fastest innings (15+ balls)',
+      label: 'Fastest innings (10+ balls)',
       icon: 'flash',
       items: r.fastest.map((x) => ({ title: x.name, sub: `${x.runs} off ${x.balls} v ${x.vs} · ${day(x.date)}`, value: (x.runs * 100) / x.balls, display: ((x.runs * 100) / x.balls).toFixed(0), unit: ' SR', avatar: x.name, onPress: openPlayer(x.key) })),
     },

@@ -102,7 +102,7 @@ export function recordBookHtml(matches: Match[]): string {
     board('Highest scores', r.highScores.map((x) => ({ title: x.name, sub: `${x.balls} balls v ${x.vs} · ${day(x.date)}`, value: `${x.runs}${x.notOut ? '*' : ''}` }))),
     board('Best average (3+ innings)', r.bestAverage.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub}`, value: x.rate.toFixed(1) }))),
     board('Best strike rate (30+ balls)', r.bestStrikeRate.map((x) => ({ title: x.name, sub: x.sub, value: x.rate.toFixed(0) }))),
-    board('Fastest innings (15+ balls)', r.fastest.map((x) => ({ title: x.name, sub: `${x.runs} off ${x.balls} v ${x.vs}`, value: `${((x.runs * 100) / x.balls).toFixed(0)} SR` }))),
+    board('Fastest innings (10+ balls)', r.fastest.map((x) => ({ title: x.name, sub: `${x.runs} off ${x.balls} v ${x.vs}`, value: `${((x.runs * 100) / x.balls).toFixed(0)} SR` }))),
     board('Fastest 50', r.fastestFifties.map((x) => ({ title: x.name, sub: `${x.runs}${x.notOut ? '*' : ''} off ${x.balls} v ${x.vs}`, value: `${x.at} balls` }))),
     board('Slowest 50', r.slowestFifties.map((x) => ({ title: x.name, sub: `${x.runs}${x.notOut ? '*' : ''} off ${x.balls} v ${x.vs}`, value: `${x.at} balls` }))),
     board('Most fifties', r.mostFifties.map((x) => ({ title: x.name, sub: `${x.team} · ${x.sub ?? ''}`, value: String(x.count) }))),
