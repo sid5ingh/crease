@@ -30,7 +30,7 @@ const CLUB = 'copan';
 export const CLUB_OWNER = 'siddharth@copancs.com';
 export const CLUB_DOMAIN = 'copancs.com';
 /** Only the live app syncs: a test copy's made-up matches must never reach the club. */
-export const LIVE_HOST = 'siddharth583.github.io';
+export const LIVE_HOST = 'sid5ingh.github.io';
 const SHARED = ['squad', 'teams', 'auctions', 'lineups'] as const;
 type SharedKey = (typeof SHARED)[number];
 const LAST_KEY = 'crease.sync.v1';

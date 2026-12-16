@@ -2,7 +2,7 @@
 
 A mobile app (Expo / React Native) for scoring local cricket games ball by ball, offline.
 
-Live at **https://siddharth583.github.io/crease/**.
+Live at **https://sid5ingh.github.io/crease/**.
 
 ## Run it
 
