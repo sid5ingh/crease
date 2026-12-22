@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- A six: one heavy stroke, the ball sitting in its loop. -->
+  <g fill="none" stroke="#000" stroke-width="30" stroke-linecap="round">
+    <circle cx="128" cy="160" r="52"/>
+    <path d="M76 160C76 96 106 58 170 46"/>
+  </g>
+  <path fill-rule="evenodd" d="M101.0 160.0A27 27 0 1 1 155.0 160.0A27 27 0 1 1 101.0 160.0ZM126.0 133.1A41.9 41.9 0 0 1 126.0 186.9L121.0 186.1A37.5 37.5 0 0 0 121.0 133.9Z"/>
+</svg>

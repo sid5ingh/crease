@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- The ball swings through the air; its trail draws the C, from nothing to full where the ball is now. -->
+  <path d="M192.9 74.6A90 90 0 1 0 164.3 209.5L167.6 166.1A56.9 56.9 0 1 1 192.9 74.6Z"/>
+  <path fill-rule="evenodd" d="M144.0 196.0A32 32 0 1 1 208.0 196.0A32 32 0 1 1 144.0 196.0ZM173.6 164.1A49.6 49.6 0 0 1 173.6 227.9L167.7 226.9A44.5 44.5 0 0 0 167.7 165.1Z"/>
+</svg>

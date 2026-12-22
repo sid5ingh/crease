@@ -11,7 +11,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#090C0A",
+        "backgroundColor": "#1C7C3D",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
@@ -24,7 +24,7 @@
       "name": "Crease",
       "shortName": "Crease",
       "themeColor": "#090C0A",
-      "backgroundColor": "#090C0A"
+      "backgroundColor": "#0B5A2A"
     },
     "plugins": [
       "expo-router",
@@ -38,7 +38,7 @@
     "splash": {
       "image": "./assets/splash-icon.png",
       "resizeMode": "contain",
-      "backgroundColor": "#090C0A"
+      "backgroundColor": "#0B5A2A"
     }
   }
 }

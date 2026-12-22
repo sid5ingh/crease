@@ -14,6 +14,7 @@ writeFileSync(
   readFileSync(html, 'utf8')
     .replace('href="/manifest.json"', `href="${base}/manifest.json"`)
     .replace('href="/apple-touch-icon.png"', `href="${base}/apple-touch-icon.png"`)
+    .replace('src="/brand/character.png"', `src="${base}/brand/character.png"`)
     .replace("register('/sw.js')", `register('${base}/sw.js', { scope: '${base}/' })`),
 );
 

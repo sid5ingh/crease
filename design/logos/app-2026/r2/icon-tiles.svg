@@ -1,0 +1,59 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="420" viewBox="0 0 1300 420">
+<defs><linearGradient id="pitch" x1="0" y1="0" x2="0.7" y2="1"><stop offset="0" stop-color="#5FD47F"/><stop offset="0.55" stop-color="#1FA04A"/><stop offset="1" stop-color="#0B6B32"/></linearGradient>
+<radialGradient id="gloss" cx="0.3" cy="0.05" r="0.8"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.32"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>
+<rect width="1300" height="420" fill="#F2F2F7"/><text x="60" y="60" font-family="-apple-system, Helvetica" font-size="28" font-weight="800" fill="#1c1c1e">As the app icon</text>
+<g transform="translate(60 100)"><rect width="240" height="240" rx="54.0" fill="url(#pitch)"/><rect width="240" height="240" rx="54.0" fill="url(#gloss)"/>
+<g transform="translate(31.2 31.2) scale(0.6937)" fill="#fff">
+  
+  <path fill-rule="evenodd" d="M62.0 162.0A66 66 0 1 1 194.0 162.0A66 66 0 1 1 62.0 162.0ZM92.0 162.0A36 36 0 1 0 164.0 162.0A36 36 0 1 0 92.0 162.0Z"/>
+  <path d="M62.0 162.0A144 144 0 0 1 142.9 32.6A15 15 0 0 1 156.0 59.5A114 114 0 0 0 92.0 162.0Z"/>
+  <path fill-rule="evenodd" d="M106.0 162.0A22 22 0 1 1 150.0 162.0A22 22 0 1 1 106.0 162.0ZM126.4 140.1A34.1 34.1 0 0 1 126.4 183.9L122.3 183.2A30.6 30.6 0 0 0 122.3 140.8Z"/>
+</g></g><g transform="translate(312 100)"><rect width="120" height="120" rx="27.0" fill="url(#pitch)"/><rect width="120" height="120" rx="27.0" fill="url(#gloss)"/>
+<g transform="translate(15.6 15.6) scale(0.3469)" fill="#fff">
+  
+  <path fill-rule="evenodd" d="M62.0 162.0A66 66 0 1 1 194.0 162.0A66 66 0 1 1 62.0 162.0ZM92.0 162.0A36 36 0 1 0 164.0 162.0A36 36 0 1 0 92.0 162.0Z"/>
+  <path d="M62.0 162.0A144 144 0 0 1 142.9 32.6A15 15 0 0 1 156.0 59.5A114 114 0 0 0 92.0 162.0Z"/>
+  <path fill-rule="evenodd" d="M106.0 162.0A22 22 0 1 1 150.0 162.0A22 22 0 1 1 106.0 162.0ZM126.4 140.1A34.1 34.1 0 0 1 126.4 183.9L122.3 183.2A30.6 30.6 0 0 0 122.3 140.8Z"/>
+</g></g><g transform="translate(312 232)"><rect width="60" height="60" rx="13.5" fill="url(#pitch)"/><rect width="60" height="60" rx="13.5" fill="url(#gloss)"/>
+<g transform="translate(7.8 7.8) scale(0.1734)" fill="#fff">
+  
+  <path fill-rule="evenodd" d="M62.0 162.0A66 66 0 1 1 194.0 162.0A66 66 0 1 1 62.0 162.0ZM92.0 162.0A36 36 0 1 0 164.0 162.0A36 36 0 1 0 92.0 162.0Z"/>
+  <path d="M62.0 162.0A144 144 0 0 1 142.9 32.6A15 15 0 0 1 156.0 59.5A114 114 0 0 0 92.0 162.0Z"/>
+  <path fill-rule="evenodd" d="M106.0 162.0A22 22 0 1 1 150.0 162.0A22 22 0 1 1 106.0 162.0ZM126.4 140.1A34.1 34.1 0 0 1 126.4 183.9L122.3 183.2A30.6 30.6 0 0 0 122.3 140.8Z"/>
+</g></g><text x="60" y="380" font-family="-apple-system, Helvetica" font-size="22" font-weight="700" fill="#1c1c1e">A · Six</text><g transform="translate(480 100)"><rect width="240" height="240" rx="54.0" fill="url(#pitch)"/><rect width="240" height="240" rx="54.0" fill="url(#gloss)"/>
+<g transform="translate(31.2 31.2) scale(0.6937)" fill="#fff">
+  
+  <path d="M192.9 74.6A90 90 0 1 0 164.3 209.5L160.6 185.4A69.9 69.9 0 1 1 192.9 74.6Z"/>
+  <path fill-rule="evenodd" d="M146.0 198.0A28 28 0 1 1 202.0 198.0A28 28 0 1 1 146.0 198.0ZM171.9 170.1A43.4 43.4 0 0 1 171.9 225.9L166.7 225.0A38.9 38.9 0 0 0 166.7 171.0Z"/>
+</g></g><g transform="translate(732 100)"><rect width="120" height="120" rx="27.0" fill="url(#pitch)"/><rect width="120" height="120" rx="27.0" fill="url(#gloss)"/>
+<g transform="translate(15.6 15.6) scale(0.3469)" fill="#fff">
+  
+  <path d="M192.9 74.6A90 90 0 1 0 164.3 209.5L160.6 185.4A69.9 69.9 0 1 1 192.9 74.6Z"/>
+  <path fill-rule="evenodd" d="M146.0 198.0A28 28 0 1 1 202.0 198.0A28 28 0 1 1 146.0 198.0ZM171.9 170.1A43.4 43.4 0 0 1 171.9 225.9L166.7 225.0A38.9 38.9 0 0 0 166.7 171.0Z"/>
+</g></g><g transform="translate(732 232)"><rect width="60" height="60" rx="13.5" fill="url(#pitch)"/><rect width="60" height="60" rx="13.5" fill="url(#gloss)"/>
+<g transform="translate(7.8 7.8) scale(0.1734)" fill="#fff">
+  
+  <path d="M192.9 74.6A90 90 0 1 0 164.3 209.5L160.6 185.4A69.9 69.9 0 1 1 192.9 74.6Z"/>
+  <path fill-rule="evenodd" d="M146.0 198.0A28 28 0 1 1 202.0 198.0A28 28 0 1 1 146.0 198.0ZM171.9 170.1A43.4 43.4 0 0 1 171.9 225.9L166.7 225.0A38.9 38.9 0 0 0 166.7 171.0Z"/>
+</g></g><text x="480" y="380" font-family="-apple-system, Helvetica" font-size="22" font-weight="700" fill="#1c1c1e">B · Swing</text><g transform="translate(900 100)"><rect width="240" height="240" rx="54.0" fill="url(#pitch)"/><rect width="240" height="240" rx="54.0" fill="url(#gloss)"/>
+<g transform="translate(31.2 31.2) scale(0.6937)" fill="#fff">
+  
+  <defs><mask id="cut20"><rect width="256" height="256" fill="#fff"/><path d="M71.7 104.3L179.7 212.3L212.3 179.7L104.3 71.7Z" fill="none" stroke="#fff" stroke-width="20" stroke-linejoin="round"/></mask></defs>
+  <rect x="20" y="168" width="216" height="18" rx="9" mask="url(#cut20)"/>
+  <path d="M71.7 104.3L179.7 212.3L212.3 179.7L104.3 71.7Z" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M29.6 42.4L89.6 102.4L102.4 89.6L42.4 29.6Z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+</g></g><g transform="translate(1152 100)"><rect width="120" height="120" rx="27.0" fill="url(#pitch)"/><rect width="120" height="120" rx="27.0" fill="url(#gloss)"/>
+<g transform="translate(15.6 15.6) scale(0.3469)" fill="#fff">
+  
+  <defs><mask id="cut21"><rect width="256" height="256" fill="#fff"/><path d="M71.7 104.3L179.7 212.3L212.3 179.7L104.3 71.7Z" fill="none" stroke="#fff" stroke-width="20" stroke-linejoin="round"/></mask></defs>
+  <rect x="20" y="168" width="216" height="18" rx="9" mask="url(#cut21)"/>
+  <path d="M71.7 104.3L179.7 212.3L212.3 179.7L104.3 71.7Z" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M29.6 42.4L89.6 102.4L102.4 89.6L42.4 29.6Z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+</g></g><g transform="translate(1152 232)"><rect width="60" height="60" rx="13.5" fill="url(#pitch)"/><rect width="60" height="60" rx="13.5" fill="url(#gloss)"/>
+<g transform="translate(7.8 7.8) scale(0.1734)" fill="#fff">
+  
+  <defs><mask id="cut22"><rect width="256" height="256" fill="#fff"/><path d="M71.7 104.3L179.7 212.3L212.3 179.7L104.3 71.7Z" fill="none" stroke="#fff" stroke-width="20" stroke-linejoin="round"/></mask></defs>
+  <rect x="20" y="168" width="216" height="18" rx="9" mask="url(#cut22)"/>
+  <path d="M71.7 104.3L179.7 212.3L212.3 179.7L104.3 71.7Z" stroke="#fff" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M29.6 42.4L89.6 102.4L102.4 89.6L42.4 29.6Z" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>
+</g></g><text x="900" y="380" font-family="-apple-system, Helvetica" font-size="22" font-weight="700" fill="#1c1c1e">C · Making your ground</text></svg>

@@ -1,0 +1,77 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1600" height="810" viewBox="0 0 1600 810"><defs><filter id="grey"><feColorMatrix type="saturate" values="0"/></filter></defs><rect width="1600" height="810" fill="#f7f7f4"/><text x="60" y="78" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="40" font-weight="700" fill="#161616">Logo concepts</text><text x="60" y="116" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="20" fill="#6b6b6b">Concepts for review — pick a direction (or tell me what you like in each).</text><rect x="60" y="150" width="474.667" height="600" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <!-- A six: one heavy stroke, the ball sitting in its loop. -->
+  <g fill="none" stroke="#000" stroke-width="30" stroke-linecap="round">
+    <circle cx="128" cy="160" r="52"/>
+    <path d="M76 160C76 96 106 58 170 46"/>
+  </g>
+  <path fill-rule="evenodd" d="M101.0 160.0A27 27 0 1 1 155.0 160.0A27 27 0 1 1 101.0 160.0ZM126.0 133.1A41.9 41.9 0 0 1 126.0 186.9L121.0 186.1A37.5 37.5 0 0 0 121.0 133.9Z"/>
+</svg></g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="90" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <!-- A six: one heavy stroke, the ball sitting in its loop. -->
+  <g fill="none" stroke="#000" stroke-width="30" stroke-linecap="round">
+    <circle cx="128" cy="160" r="52"/>
+    <path d="M76 160C76 96 106 58 170 46"/>
+  </g>
+  <path fill-rule="evenodd" d="M101.0 160.0A27 27 0 1 1 155.0 160.0A27 27 0 1 1 101.0 160.0ZM126.0 133.1A41.9 41.9 0 0 1 126.0 186.9L121.0 186.1A37.5 37.5 0 0 0 121.0 133.9Z"/>
+</svg></g><text x="122" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="180" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <!-- A six: one heavy stroke, the ball sitting in its loop. -->
+  <g fill="none" stroke="#000" stroke-width="30" stroke-linecap="round">
+    <circle cx="128" cy="160" r="52"/>
+    <path d="M76 160C76 96 106 58 170 46"/>
+  </g>
+  <path fill-rule="evenodd" d="M101.0 160.0A27 27 0 1 1 155.0 160.0A27 27 0 1 1 101.0 160.0ZM126.0 133.1A41.9 41.9 0 0 1 126.0 186.9L121.0 186.1A37.5 37.5 0 0 0 121.0 133.9Z"/>
+</svg></g><text x="196" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="238" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <!-- A six: one heavy stroke, the ball sitting in its loop. -->
+  <g fill="none" stroke="#000" stroke-width="30" stroke-linecap="round">
+    <circle cx="128" cy="160" r="52"/>
+    <path d="M76 160C76 96 106 58 170 46"/>
+  </g>
+  <path fill-rule="evenodd" d="M101.0 160.0A27 27 0 1 1 155.0 160.0A27 27 0 1 1 101.0 160.0ZM126.0 133.1A41.9 41.9 0 0 1 126.0 186.9L121.0 186.1A37.5 37.5 0 0 0 121.0 133.9Z"/>
+</svg></g><text x="246" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="90.0" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">A · Six</text><text x="90.0" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">v1</text><rect x="562.667" y="150" width="474.667" height="600" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <!-- The ball swings through the air; its trail draws the C, thin where it began, full where the ball is now. -->
+  <path d="M176.2 65.6A84 84 0 1 0 159.4 202.2L163.1 170.7A62 62 0 1 1 180.1 74.5Z"/>
+  <path fill-rule="evenodd" d="M152.0 206.0A26 26 0 1 1 204.0 206.0A26 26 0 1 1 152.0 206.0ZM176.1 180.1A40.3 40.3 0 0 1 176.1 231.9L171.2 231.1A36.1 36.1 0 0 0 171.2 180.9Z"/>
+</svg></g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="592.667" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <!-- The ball swings through the air; its trail draws the C, thin where it began, full where the ball is now. -->
+  <path d="M176.2 65.6A84 84 0 1 0 159.4 202.2L163.1 170.7A62 62 0 1 1 180.1 74.5Z"/>
+  <path fill-rule="evenodd" d="M152.0 206.0A26 26 0 1 1 204.0 206.0A26 26 0 1 1 152.0 206.0ZM176.1 180.1A40.3 40.3 0 0 1 176.1 231.9L171.2 231.1A36.1 36.1 0 0 0 171.2 180.9Z"/>
+</svg></g><text x="624.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="682.667" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <!-- The ball swings through the air; its trail draws the C, thin where it began, full where the ball is now. -->
+  <path d="M176.2 65.6A84 84 0 1 0 159.4 202.2L163.1 170.7A62 62 0 1 1 180.1 74.5Z"/>
+  <path fill-rule="evenodd" d="M152.0 206.0A26 26 0 1 1 204.0 206.0A26 26 0 1 1 152.0 206.0ZM176.1 180.1A40.3 40.3 0 0 1 176.1 231.9L171.2 231.1A36.1 36.1 0 0 0 171.2 180.9Z"/>
+</svg></g><text x="698.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="740.667" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <!-- The ball swings through the air; its trail draws the C, thin where it began, full where the ball is now. -->
+  <path d="M176.2 65.6A84 84 0 1 0 159.4 202.2L163.1 170.7A62 62 0 1 1 180.1 74.5Z"/>
+  <path fill-rule="evenodd" d="M152.0 206.0A26 26 0 1 1 204.0 206.0A26 26 0 1 1 152.0 206.0ZM176.1 180.1A40.3 40.3 0 0 1 176.1 231.9L171.2 231.1A36.1 36.1 0 0 0 171.2 180.9Z"/>
+</svg></g><text x="748.667" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="592.6666666666667" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">B · Swing</text><text x="592.6666666666667" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">v1</text><rect x="1065.33" y="150" width="474.667" height="600" rx="18" fill="#fff" stroke="#e4e4e0" stroke-width="1"/><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="190" width="414.667" height="300" preserveAspectRatio="xMidYMid meet">
+  <!-- Making your ground: the bat slides over the crease, in by an inch. -->
+  <g transform="rotate(-45 128 128)">
+    <rect x="104" y="20" width="48" height="140" rx="10"/>
+    <rect x="119" y="150" width="18" height="74" rx="9"/>
+  </g>
+  <path d="M30 176h66l-14 14H30a7 7 0 0 1 0-14Z"/>
+  <path d="M146 176h80a7 7 0 0 1 0 14h-94Z"/>
+</svg></g><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1095.33" y="516" width="64" height="64" preserveAspectRatio="xMidYMid meet">
+  <!-- Making your ground: the bat slides over the crease, in by an inch. -->
+  <g transform="rotate(-45 128 128)">
+    <rect x="104" y="20" width="48" height="140" rx="10"/>
+    <rect x="119" y="150" width="18" height="74" rx="9"/>
+  </g>
+  <path d="M30 176h66l-14 14H30a7 7 0 0 1 0-14Z"/>
+  <path d="M146 176h80a7 7 0 0 1 0 14h-94Z"/>
+</svg></g><text x="1127.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">64px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1185.33" y="548" width="32" height="32" preserveAspectRatio="xMidYMid meet">
+  <!-- Making your ground: the bat slides over the crease, in by an inch. -->
+  <g transform="rotate(-45 128 128)">
+    <rect x="104" y="20" width="48" height="140" rx="10"/>
+    <rect x="119" y="150" width="18" height="74" rx="9"/>
+  </g>
+  <path d="M30 176h66l-14 14H30a7 7 0 0 1 0-14Z"/>
+  <path d="M146 176h80a7 7 0 0 1 0 14h-94Z"/>
+</svg></g><text x="1201.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">32px</text><g filter="url(#grey)"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" x="1243.33" y="564" width="16" height="16" preserveAspectRatio="xMidYMid meet">
+  <!-- Making your ground: the bat slides over the crease, in by an inch. -->
+  <g transform="rotate(-45 128 128)">
+    <rect x="104" y="20" width="48" height="140" rx="10"/>
+    <rect x="119" y="150" width="18" height="74" rx="9"/>
+  </g>
+  <path d="M30 176h66l-14 14H30a7 7 0 0 1 0-14Z"/>
+  <path d="M146 176h80a7 7 0 0 1 0 14h-94Z"/>
+</svg></g><text x="1251.33" y="600" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="12" fill="#8a8a8a" text-anchor="middle">16px</text><text x="1095.3333333333335" y="636" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="26" font-weight="700" fill="#161616">C · Making your ground</text><text x="1095.3333333333335" y="670" font-family="system-ui,-apple-system,'Segoe UI',Helvetica,Arial,sans-serif" font-size="19" fill="#555">v1</text></svg>

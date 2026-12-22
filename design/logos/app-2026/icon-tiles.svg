@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="420" viewBox="0 0 1300 420">
+<defs><linearGradient id="pitch" x1="0" y1="0" x2="0.7" y2="1"><stop offset="0" stop-color="#5FD47F"/><stop offset="0.55" stop-color="#1FA04A"/><stop offset="1" stop-color="#0B6B32"/></linearGradient>
+<radialGradient id="gloss" cx="0.3" cy="0.05" r="0.8"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.32"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></radialGradient></defs>
+<rect width="1300" height="420" fill="#F2F2F7"/>
+<text x="60" y="60" font-family="-apple-system, Helvetica" font-size="28" font-weight="800" fill="#1c1c1e">As the app icon</text>
+<g transform="translate(60 100)">
+<rect width="240" height="240" rx="54.0" fill="url(#pitch)"/><rect width="240" height="240" rx="54.0" fill="url(#gloss)"/>
+<g transform="translate(28.799999999999997 28.799999999999997) scale(0.7125)" fill="#FFFFFF">
+  
+  <path fill-rule="evenodd" d="M98 42h96a16 16 0 0 1 0 32H98a12 12 0 0 0-12 12v84a12 12 0 0 0 12 12h96a16 16 0 0 1 0 32H98a44 44 0 0 1-44-44V86a44 44 0 0 1 44-44Z"/>
+  <circle cx="150" cy="96" r="12"/>
+  <circle cx="150" cy="128" r="12"/>
+  <circle cx="150" cy="160" r="12"/>
+</g></g><g transform="translate(312 100)">
+<rect width="120" height="120" rx="27.0" fill="url(#pitch)"/><rect width="120" height="120" rx="27.0" fill="url(#gloss)"/>
+<g transform="translate(14.399999999999999 14.399999999999999) scale(0.35625)" fill="#FFFFFF">
+  
+  <path fill-rule="evenodd" d="M98 42h96a16 16 0 0 1 0 32H98a12 12 0 0 0-12 12v84a12 12 0 0 0 12 12h96a16 16 0 0 1 0 32H98a44 44 0 0 1-44-44V86a44 44 0 0 1 44-44Z"/>
+  <circle cx="150" cy="96" r="12"/>
+  <circle cx="150" cy="128" r="12"/>
+  <circle cx="150" cy="160" r="12"/>
+</g></g><g transform="translate(312 232)">
+<rect width="60" height="60" rx="13.5" fill="url(#pitch)"/><rect width="60" height="60" rx="13.5" fill="url(#gloss)"/>
+<g transform="translate(7.199999999999999 7.199999999999999) scale(0.178125)" fill="#FFFFFF">
+  
+  <path fill-rule="evenodd" d="M98 42h96a16 16 0 0 1 0 32H98a12 12 0 0 0-12 12v84a12 12 0 0 0 12 12h96a16 16 0 0 1 0 32H98a44 44 0 0 1-44-44V86a44 44 0 0 1 44-44Z"/>
+  <circle cx="150" cy="96" r="12"/>
+  <circle cx="150" cy="128" r="12"/>
+  <circle cx="150" cy="160" r="12"/>
+</g></g><text x="60" y="380" font-family="-apple-system, Helvetica" font-size="22" font-weight="700" fill="#1c1c1e">A · Crease C</text><g transform="translate(480 100)">
+<rect width="240" height="240" rx="54.0" fill="url(#pitch)"/><rect width="240" height="240" rx="54.0" fill="url(#gloss)"/>
+<g transform="translate(28.799999999999997 28.799999999999997) scale(0.7125)" fill="#FFFFFF">
+  
+  <rect x="60" y="98" width="24" height="134" rx="12"/>
+  <rect x="106" y="98" width="24" height="134" rx="12"/>
+  <rect x="152" y="98" width="24" height="134" rx="12" transform="rotate(15 164 232)"/>
+  <rect x="62" y="60" width="50" height="16" rx="8" transform="rotate(-15 87 68)"/>
+  <rect x="156" y="30" width="50" height="16" rx="8" transform="rotate(30 181 38)"/>
+</g></g><g transform="translate(732 100)">
+<rect width="120" height="120" rx="27.0" fill="url(#pitch)"/><rect width="120" height="120" rx="27.0" fill="url(#gloss)"/>
+<g transform="translate(14.399999999999999 14.399999999999999) scale(0.35625)" fill="#FFFFFF">
+  
+  <rect x="60" y="98" width="24" height="134" rx="12"/>
+  <rect x="106" y="98" width="24" height="134" rx="12"/>
+  <rect x="152" y="98" width="24" height="134" rx="12" transform="rotate(15 164 232)"/>
+  <rect x="62" y="60" width="50" height="16" rx="8" transform="rotate(-15 87 68)"/>
+  <rect x="156" y="30" width="50" height="16" rx="8" transform="rotate(30 181 38)"/>
+</g></g><g transform="translate(732 232)">
+<rect width="60" height="60" rx="13.5" fill="url(#pitch)"/><rect width="60" height="60" rx="13.5" fill="url(#gloss)"/>
+<g transform="translate(7.199999999999999 7.199999999999999) scale(0.178125)" fill="#FFFFFF">
+  
+  <rect x="60" y="98" width="24" height="134" rx="12"/>
+  <rect x="106" y="98" width="24" height="134" rx="12"/>
+  <rect x="152" y="98" width="24" height="134" rx="12" transform="rotate(15 164 232)"/>
+  <rect x="62" y="60" width="50" height="16" rx="8" transform="rotate(-15 87 68)"/>
+  <rect x="156" y="30" width="50" height="16" rx="8" transform="rotate(30 181 38)"/>
+</g></g><text x="480" y="380" font-family="-apple-system, Helvetica" font-size="22" font-weight="700" fill="#1c1c1e">B · Bails off</text><g transform="translate(900 100)">
+<rect width="240" height="240" rx="54.0" fill="url(#pitch)"/><rect width="240" height="240" rx="54.0" fill="url(#gloss)"/>
+<g transform="translate(28.799999999999997 28.799999999999997) scale(0.7125)" fill="#FFFFFF">
+  
+  <g transform="rotate(15 128 128)">
+    <path d="M108 26h40a8 8 0 0 1 8 8v110l-20 20v34a8 8 0 0 1-16 0v-34l-20-20V34a8 8 0 0 1 8-8Z"/>
+    <circle cx="128" cy="226" r="18"/>
+  </g>
+</g></g><g transform="translate(1152 100)">
+<rect width="120" height="120" rx="27.0" fill="url(#pitch)"/><rect width="120" height="120" rx="27.0" fill="url(#gloss)"/>
+<g transform="translate(14.399999999999999 14.399999999999999) scale(0.35625)" fill="#FFFFFF">
+  
+  <g transform="rotate(15 128 128)">
+    <path d="M108 26h40a8 8 0 0 1 8 8v110l-20 20v34a8 8 0 0 1-16 0v-34l-20-20V34a8 8 0 0 1 8-8Z"/>
+    <circle cx="128" cy="226" r="18"/>
+  </g>
+</g></g><g transform="translate(1152 232)">
+<rect width="60" height="60" rx="13.5" fill="url(#pitch)"/><rect width="60" height="60" rx="13.5" fill="url(#gloss)"/>
+<g transform="translate(7.199999999999999 7.199999999999999) scale(0.178125)" fill="#FFFFFF">
+  
+  <g transform="rotate(15 128 128)">
+    <path d="M108 26h40a8 8 0 0 1 8 8v110l-20 20v34a8 8 0 0 1-16 0v-34l-20-20V34a8 8 0 0 1 8-8Z"/>
+    <circle cx="128" cy="226" r="18"/>
+  </g>
+</g></g><text x="900" y="380" font-family="-apple-system, Helvetica" font-size="22" font-weight="700" fill="#1c1c1e">C · Big moment</text></svg>

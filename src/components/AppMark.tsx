@@ -1,10 +1,8 @@
-import { useId } from 'react';
-import { SvgXml } from 'react-native-svg';
-import { appIconSvg } from '../engine/mark.ts';
+import { Image } from 'react-native';
 
-/** The app icon itself, drawn in the app: the same picture as on the phone's home screen. */
+const ICON = require('../../assets/brand/crease-icon-256.png');
+
+/** The app icon itself, shown in the app: the same picture as on the phone's home screen, its corners rounded to match. */
 export function AppMark({ size = 32 }: { size?: number }) {
-  // Each copy on a page gets its own ids, so their gradients and clips don't mix.
-  const id = `m${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
-  return <SvgXml xml={appIconSvg(size, { id })} width={size} height={size} accessibilityLabel="Crease" />;
+  return <Image source={ICON} style={{ width: size, height: size, borderRadius: size * 0.225 }} accessibilityLabel="Crease" />;
 }

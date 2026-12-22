@@ -1,5 +1,5 @@
 import { fileDate } from './backup.ts';
-import { appIconSvg } from './mark.ts';
+import { brandIconHtml } from './brandIcon.ts';
 import { REPORT_HEAD } from './report.ts';
 import { nameKey, sideStrength, strengthOf, type LineupSide, type Strength } from './teams.ts';
 
@@ -94,7 +94,7 @@ ${REPORT_HEAD}
   .lu-foot { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 16px; font-size: 10.5px; color: #6E7A6C; }
 </style></head>
 <body><div class="lu-poster">
-  <div class="lu-top"><div class="lu-brand"><span class="logo">${appIconSvg(26, { id: 'lu' })}</span>crease</div><div class="lu-date">${esc(fileDate(when))}</div></div>
+  <div class="lu-top"><div class="lu-brand"><span class="logo">${brandIconHtml(26)}</span>crease</div><div class="lu-date">${esc(fileDate(when))}</div></div>
   <div class="lu-eyebrow">Today’s sides</div>
   <div class="lu-match">${esc(sides[0].name)} <em>v</em> ${esc(sides[1].name)}</div>
   <div class="lu-board">

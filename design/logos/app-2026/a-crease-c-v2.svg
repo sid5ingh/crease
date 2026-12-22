@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- The C as the crease seen from above: popping crease with its return creases; the wicket's three stumps inside. -->
+  <path fill-rule="evenodd" d="M98 42h96a16 16 0 0 1 0 32H98a12 12 0 0 0-12 12v84a12 12 0 0 0 12 12h96a16 16 0 0 1 0 32H98a44 44 0 0 1-44-44V86a44 44 0 0 1 44-44Z"/>
+  <circle cx="150" cy="96" r="12"/>
+  <circle cx="150" cy="128" r="12"/>
+  <circle cx="150" cy="160" r="12"/>
+</svg>

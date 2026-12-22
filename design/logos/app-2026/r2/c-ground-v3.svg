@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Making your ground: the bat's toe slides over the crease, in by an inch. -->
+  <defs><mask id="cut"><rect width="256" height="256" fill="#fff"/><path d="M71.7 104.3L179.7 212.3L212.3 179.7L104.3 71.7Z" fill="none" stroke="#000" stroke-width="20" stroke-linejoin="round"/></mask></defs>
+  <rect x="20" y="168" width="216" height="18" rx="9" mask="url(#cut)"/>
+  <path d="M71.7 104.3L179.7 212.3L212.3 179.7L104.3 71.7Z" stroke="#000" stroke-width="8" stroke-linejoin="round"/>
+  <path d="M29.6 42.4L89.6 102.4L102.4 89.6L42.4 29.6Z" stroke="#000" stroke-width="2" stroke-linejoin="round"/>
+</svg>

@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Bowled: three stumps on the crease, both bails in the air. -->
+  <rect x="44" y="204" width="168" height="20" rx="10"/>
+  <rect x="70" y="94" width="26" height="100" rx="13"/>
+  <rect x="115" y="94" width="26" height="100" rx="13"/>
+  <rect x="160" y="94" width="26" height="100" rx="13"/>
+  <rect x="62" y="58" width="52" height="16" rx="8" transform="rotate(-14 88 66)"/>
+  <rect x="146" y="40" width="52" height="16" rx="8" transform="rotate(22 172 48)"/>
+</svg>

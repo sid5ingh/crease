@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Making your ground: the bat's toe slides over the crease, in by an inch. -->
+  <g transform="rotate(-60 128 128)">
+    <rect x="119" y="8" width="18" height="78" rx="9"/>
+    <path d="M110 80h36l10 14v118a10 10 0 0 1-10 10h-36a10 10 0 0 1-10-10V94Z"/>
+  </g>
+  <rect x="24" y="196" width="208" height="16" rx="8"/>
+</svg>

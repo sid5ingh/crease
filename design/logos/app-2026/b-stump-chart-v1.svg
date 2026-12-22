@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Three stumps rising like a bar chart, standing on the crease; a bail flies off the tallest. -->
+  <rect x="52" y="200" width="152" height="20" rx="10"/>
+  <rect x="62" y="128" width="30" height="62" rx="15"/>
+  <rect x="113" y="98" width="30" height="92" rx="15"/>
+  <rect x="164" y="68" width="30" height="122" rx="15"/>
+  <rect x="150" y="30" width="44" height="16" rx="8" transform="rotate(-30 172 38)"/>
+</svg>

@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- An upside-down bat is an exclamation mark; the ball is its dot. -->
+  <path d="M98 38a12 12 0 0 1 12-12h36a12 12 0 0 1 12 12v102c0 8-4 14-10 18l-8 5v25a12 12 0 0 1-24 0v-25l-8-5c-6-4-10-10-10-18Z"/>
+  <circle cx="128" cy="218" r="20"/>
+</svg>

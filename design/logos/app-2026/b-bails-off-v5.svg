@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <!-- Bowled: the off stump knocked back, both bails in the air. -->
+  <rect x="60" y="98" width="24" height="134" rx="12"/>
+  <rect x="106" y="98" width="24" height="134" rx="12"/>
+  <rect x="152" y="98" width="24" height="134" rx="12" transform="rotate(15 164 232)"/>
+  <rect x="62" y="60" width="50" height="16" rx="8" transform="rotate(-15 87 68)"/>
+  <rect x="156" y="30" width="50" height="16" rx="8" transform="rotate(30 181 38)"/>
+</svg>

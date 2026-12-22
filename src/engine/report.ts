@@ -1,4 +1,4 @@
-import { appIconSvg } from './mark.ts';
+import { brandIconHtml } from './brandIcon.ts';
 import { teamLogoSvg } from './teamLogos.ts';
 import { dismissal, matchState, oversText, playerName, type InningsState, type MatchState } from './engine.ts';
 import { careerStats, playerOfTheMatch, seriesState } from './stats.ts';
@@ -278,7 +278,7 @@ function matchHtml(match: Match, all: Match[]) {
   return `<article class="match">
     <section class="cover">
       <div class="cover-top">
-        <div class="brand"><span class="logo">${appIconSvg(24, { id: 'hm' })}</span>Crease</div>
+        <div class="brand"><span class="logo">${brandIconHtml(24)}</span>Crease</div>
         <div class="cover-date">${esc(date)}</div>
       </div>
       <div class="series">${series ? `${esc(series.name)} · Match ${match.series!.number} of ${series.of} · ${esc(series.status)}` : 'Match report'}</div>
@@ -289,7 +289,7 @@ function matchHtml(match: Match, all: Match[]) {
     ${highlights(match, state)}
     ${played.map(({ s, i, label }) => inningsHtml(match, s, label, i === 1)).join('')}
     ${runRace(state)}
-    <footer><span class="logo sm">${appIconSvg(15, { id: 'fm' })}</span> Scored ball by ball with Crease</footer>
+    <footer><span class="logo sm">${brandIconHtml(15)}</span> Scored ball by ball with Crease</footer>
   </article>`;
 }
 
@@ -425,7 +425,6 @@ export const REPORT_HEAD = `<link rel="preconnect" href="https://fonts.googleapi
   .cover-top { display: flex; align-items: center; justify-content: space-between; }
   .brand { display: flex; align-items: center; gap: 7px; font-weight: 900; font-size: 18px; letter-spacing: .4px; }
   .logo { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: 8px; vertical-align: middle; }
-  .logo svg { display: block; }
   .logo.sm { width: 15px; height: 15px; margin-right: 5px; }
   .cover-date { font-size: 10px; color: #9C9C94; font-weight: 500; }
   .cover .series { color: var(--volt); margin-top: 12px; }
@@ -662,7 +661,7 @@ export function seriesReportHtml(seriesMatches: Match[], photos: Photos = {}): s
   const body = `<article class="match">
     <section class="cover">
       <div class="cover-top">
-        <div class="brand"><span class="logo">${appIconSvg(24, { id: 'hs' })}</span>Crease</div>
+        <div class="brand"><span class="logo">${brandIconHtml(24)}</span>Crease</div>
         <div class="cover-date">${esc(span)}</div>
       </div>
       <div class="series">${esc(eyebrow)}</div>
@@ -691,7 +690,7 @@ export function seriesReportHtml(seriesMatches: Match[], photos: Photos = {}): s
       ${best('Top scores', topInns, (h) => `${h.bat!.runs}${h.bat!.notOut ? '*' : ''}<small> (${h.bat!.balls})</small>`)}
       ${best('Best bowling', topSpells, (h) => `${h.bowl!.wickets}/${h.bowl!.runs}<small> (${oversText(h.bowl!.balls)})</small>`)}
     </div>
-    <footer><span class="logo sm">${appIconSvg(15, { id: 'fs' })}</span> Scored ball by ball with Crease</footer>
+    <footer><span class="logo sm">${brandIconHtml(15)}</span> Scored ball by ball with Crease</footer>
   </article>`;
 
   return `<!doctype html>
