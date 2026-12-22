@@ -679,13 +679,16 @@ export function hasPlayed(match: Match, playerId: string): boolean {
 const sameEnding = (before: Match, after: Match) => {
   const a = matchState(before);
   const b = matchState(after);
-  return a.result === b.result && a.innings.every((inn, i) => inn.status === b.innings[i]?.status && inn.wickets === b.innings[i]?.wickets);
+  return a.result === b.result && a.innings.every((inn, i) => inn.status === b.innings[i]?.status && inn.wickets === b.innings[i]?.wickets && inn.runs === b.innings[i]?.runs);
 };
 
 /**
  * Two slots in one side that were one person (a bowler entered twice to bowl more overs, a typo picked as a new
- * name): `from` goes, and every ball, over, wicket and catch of theirs becomes `into`'s. Not across sides, not the
- * common player, and not two who batted in the same innings. The new match, or why not.
+ * name): `from` goes, and every ball, over, wicket and catch of theirs becomes `into`'s. Not across sides, nor the
+ * common player. Both down as batting in one innings can still be one person where the last man bats alone: a
+ * stand-in slot was sent in beside the lone batter. The later of the two arrivals is taken out, so the lone batter
+ * faces those balls and takes that wicket; refused if they opened together, were both out, or the score would move.
+ * The new match, or why not.
  */
 export function mergePlayers(match: Match, from: string, into: string): Match | string {
   const side = match.teams.find((t) => t.players.some((p) => p.id === from));
@@ -695,11 +698,26 @@ export function mergePlayers(match: Match, from: string, into: string): Match | 
   if (!b) return `${playerName(match, a.id)} and that player are on different sides.`;
   if (from === into) return match;
   if (a.common || b.common) return 'The player who plays for both sides can’t be merged.';
-  const bothBatted = matchState(match).innings.some((inn) => inn.batters.some((x) => x.id === from) && inn.batters.some((x) => x.id === into));
-  if (bothBatted) return `${playerName(match, a.id)} and ${playerName(match, b.id)} both batted in the same innings, so they can’t be one person. Move only the overs and catches instead.`;
-  const moved = repoint(match, from, into);
+  const names = `${playerName(match, a.id)} and ${playerName(match, b.id)}`;
+  const state = matchState(match);
+  const shared = state.innings.flatMap((inn, i) => (inn.batters.some((x) => x.id === from) && inn.batters.some((x) => x.id === into) ? [i] : []));
+  if (shared.length && !match.rules.lastManStands) return `${names} both batted in the same innings, so they can’t be one person. Move only the overs and catches instead.`;
+  // Where both batted: drop whichever of them came in later, so the other bats on alone through those balls.
+  const arrivals = new Map<number, number>();
+  for (const i of shared) {
+    const lines = state.innings[i]!.batters;
+    if (lines.find((x) => x.id === from)?.out && lines.find((x) => x.id === into)?.out) return `${names} were both out in the same innings, so they can’t be one person.`;
+    const cameIn = (id: string) => match.innings[i]!.events.findIndex((e) => e.type === 'batter' && e.batter === id);
+    const later = Math.max(cameIn(from), cameIn(into));
+    if (later < 0) return `${names} opened the batting together, so they can’t be one person.`;
+    arrivals.set(i, later);
+  }
+  const alone = arrivals.size
+    ? { ...match, innings: match.innings.map((inn, i) => (arrivals.has(i) ? { ...inn, events: inn.events.filter((_, k) => k !== arrivals.get(i)) } : inn)) }
+    : match;
+  const moved = repoint(alone, from, into);
   const next = { ...moved, teams: moved.teams.map((t) => (t.id === side.id ? { ...t, players: t.players.filter((p) => p.id !== from) } : t)) as [Team, Team] };
-  if (!sameEnding(match, next)) return `That would change how ${side.name}’s innings ended.`;
+  if (!sameEnding(match, next)) return `That would change the score or how ${side.name}’s innings ended.`;
   return next;
 }
 

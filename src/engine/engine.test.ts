@@ -958,3 +958,27 @@ test('a slot that was two people: its overs go to the bowler, then its innings t
   assert.ok(second.batters.some((b) => b.id === 'b4' && b.balls === 1), 'b4 faced the ball they were out to');
   assert.equal(second.runs, matchState(m).innings[1].runs, 'the score stays');
 });
+
+test('last man stands: a stand-in sent in beside the lone batter folds into them, balls and wicket', () => {
+  // A has four real players; a5 is a stand-in added for B's spare bowler, then sent in to bat by mistake.
+  let m = start(setup({ overs: 5, lastManStands: true }, 5));
+  const out = (id: string) => ball(0, undefined, { kind: 'bowled', playerOut: id });
+  m = play(m, out('a1'), { type: 'batter', batter: 'a3' }, ball(1), out('a2'), { type: 'batter', batter: 'a4' }, ball(1));
+  // a3 out: a4 is really the last man, batting alone; the app asks for a partner and a5 goes in.
+  m = play(m, out('a3'), { type: 'batter', batter: 'a5' }, ball(0));
+  m = play(m, { type: 'bowler', bowler: 'b2' }, ball(2), ball(1), ball(0, undefined, { kind: 'caught', playerOut: 'a5', fielder: 'b3' }), { type: 'endInnings' });
+  const before = matchState(m).innings[0];
+  const faced = (id: string) => before.batters.find((b) => b.id === id)!.balls;
+  const merged = mergePlayers(m, 'a5', 'a4');
+  assert.equal(typeof merged, 'object', String(merged));
+  const after = matchState(merged as Match).innings[0];
+  assert.ok(!(merged as Match).teams[0].players.some((p) => p.id === 'a5'), 'the stand-in slot is gone');
+  const a4 = after.batters.find((b) => b.id === 'a4')!;
+  assert.equal(a4.balls, faced('a4') + faced('a5'), 'a4 faced every ball the stand-in did');
+  assert.equal(a4.out?.kind, 'caught', 'and the catch was a4');
+  assert.equal(after.runs, before.runs, 'the score stays');
+  assert.equal(after.wickets, before.wickets);
+  // Two who were both out can't be one person, nor two who opened together.
+  assert.match(String(mergePlayers(m, 'a5', 'a3')), /both out/);
+  assert.match(String(mergePlayers(m, 'a2', 'a1')), /both out|opened/);
+});
