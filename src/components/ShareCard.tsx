@@ -160,7 +160,8 @@ export function ShareCardSheet({
         <Text style={styles.sheetNote}>This is the picture that gets sent. Post it straight into the WhatsApp group.</Text>
         <Rise>
           <View style={styles.frame}>
-            <View ref={ref} collapsable={false}>
+            {/* The picture is this square, filled to its corners: a round card alone would leave them see-through. */}
+            <View ref={ref} collapsable={false} style={{ backgroundColor: C.bg }}>
               <Card match={match} all={all} />
             </View>
           </View>

@@ -420,7 +420,8 @@ const s = StyleSheet.create({
   sideText: { fontFamily: POSTER, fontSize: 12, letterSpacing: 1.4, flexShrink: 1 },
   shareWrap: { position: 'absolute', top: 12, right: 12, zIndex: 5 },
   share: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
-  poster: { backgroundColor: colors.bg, padding: space.md, gap: space.md, borderRadius: 24 },
+  // Square and solid: this is the picture, so nothing round its edge may be see-through.
+  poster: { backgroundColor: colors.bg, padding: space.md, gap: space.md },
   posterFoot: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
   posterBrand: { color: colors.text, fontSize: 15, ...font.heavy },
   posterMatch: { flex: 1, textAlign: 'right', color: colors.muted, fontSize: 12, ...font.semibold },
