@@ -10,6 +10,7 @@ rules_version = '2';
 // - Anyone with a copancs.com account, or someone the admin already added, can ask to be an editor; only they and the
 //   admin can see their request.
 // - Everyone in the club can set their own photo; the admin can set anyone's.
+// - Everyone in the club sees the sides' logos; only the admin changes them.
 // - People the admin adds as 'viewer' (outside copancs.com) can read everything.
 // - Nobody else can read or write anything.
 service cloud.firestore {
@@ -71,6 +72,15 @@ service cloud.firestore {
         && request.resource.data.photo.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+')
         && request.resource.data.by == email();
       allow delete: if isAdmin() || (signedIn() && email() == who);
+    }
+
+    // The sides' logos, one entry a side under its name (a badge, or a picture of its own, and its two colours, as JSON).
+    // Everyone in the club sees them; only the admin changes them.
+    match /clubs/copan/logos/{team} {
+      allow read: if canRead();
+      allow create, update: if isAdmin() && request.resource.data.by == email()
+        && request.resource.data.json is string && request.resource.data.json.size() < 1000000;
+      allow delete: if isAdmin();
     }
 
     // Editor requests: a club account (or someone already added) asks for themselves; only they and the admin see it;

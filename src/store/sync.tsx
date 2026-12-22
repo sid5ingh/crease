@@ -8,6 +8,8 @@ import { DEFAULT_TEAMS } from '../engine/squad.ts';
 import type { Match } from '../engine/types.ts';
 import { useMatches } from './matches.tsx';
 import { useSquad } from './squad.ts';
+import { useTeamLooks } from './teamLooks.tsx';
+import { lookKey, type TeamLook, type TeamLooks } from '../engine/teamLooks.ts';
 
 // The club sync: everyone signed in to the club sees the same matches, squad, sides, auctions and line-ups, live.
 // The phone keeps working on its own when there's no signal; it catches up when there is. Firebase (Google sign-in,
@@ -73,6 +75,8 @@ type ClubSync = {
   clubPhotos: Record<string, string>;
   /** Set or take away (null) one: anyone their own, the admin anyone's. */
   setClubPhoto: (id: string, photo: string | null) => Promise<void>;
+  /** The admin: set or take away (null) a side's logo for the whole club. */
+  setClubLogo: (team: string, look: TeamLook | null) => Promise<void>;
 };
 
 /** What the phone and the club last agreed on, kept between visits. */
@@ -156,6 +160,11 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const web = Platform.OS === 'web' && typeof window !== 'undefined' && window.location.hostname === LIVE_HOST;
   const { ready, matches, savedTeams, fromClub, setTeams, deletedIds, forgetDeleted } = useMatches();
   const { allSquad: squad, auctions, lineups, setShared } = useSquad();
+  const { local: localLooks, setClubLooks } = useTeamLooks();
+  const localLooksRef = useRef(localLooks);
+  localLooksRef.current = localLooks;
+  /** Whether this phone's own logos have been offered to the club yet this visit (the admin's, once). */
+  const offeredLooks = useRef(false);
   const [status, setStatus] = useState<SyncStatus>(web ? 'starting' : 'unavailable');
   const [user, setUser] = useState<ClubSync['user']>(null);
   const [role, setRole] = useState<ClubRole | null>(null);
@@ -177,6 +186,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const roleRef = useRef<ClubRole | null>(null);
   roleRef.current = role;
+  const userRef = useRef(user);
+  userRef.current = user;
   const email = user?.email ?? '';
 
   /** Compare the phone and the club, take what's newer from the club and send what's newer here. */
@@ -415,6 +426,28 @@ export function SyncProvider({ children }: { children: ReactNode }) {
           () => {},
         ),
       );
+      // The sides' logos: everyone sees the club's. The admin's own picks from before the club kept them go up once,
+      // for any side the club has none for. Quiet on failure, like the photos.
+      stops.push(
+        fb.F.onSnapshot(
+          fb.F.collection(fb.db, 'clubs', CLUB, 'logos'),
+          (snap) => {
+            const all: TeamLooks = {};
+            snap.forEach((d) => {
+              const look = parseLook((d.data() as { json?: string }).json);
+              if (look) all[decodeURIComponent(d.id)] = look;
+            });
+            setClubLooks(all);
+            if (roleRef.current === 'owner' && !offeredLooks.current && userRef.current) {
+              offeredLooks.current = true;
+              const by = userRef.current.email;
+              for (const [key, look] of Object.entries(localLooksRef.current))
+                if (!all[key]) void fb.F.setDoc(fb.F.doc(fb.db, 'clubs', CLUB, 'logos', encodeURIComponent(key)), { json: JSON.stringify(look), at: Date.now(), by }).catch(() => {});
+            }
+          },
+          () => {},
+        ),
+      );
     });
     return () => {
       gone = true;
@@ -554,10 +587,21 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     [web, user],
   );
 
+  const setClubLogo = useCallback(
+    async (team: string, look: TeamLook | null) => {
+      if (!web || !user) return;
+      const fb = await firebase();
+      const ref = fb.F.doc(fb.db, 'clubs', CLUB, 'logos', encodeURIComponent(lookKey(team)));
+      if (look) await fb.F.setDoc(ref, { json: JSON.stringify(look), at: Date.now(), by: user.email });
+      else await fb.F.deleteDoc(ref);
+    },
+    [web, user],
+  );
+
   const canRequest = Boolean(user && (user.email.endsWith(`@${CLUB_DOMAIN}`) || members[user.email]));
   const value = useMemo<ClubSync>(
-    () => ({ status, user, role, members, lastSync, error, online, pending, canRequest, signIn, signOut, setMember, requests, myRequest, requestEditor, cancelRequest, answerRequest, clubPhotos, setClubPhoto }),
-    [status, user, role, members, lastSync, error, online, pending, canRequest, signIn, signOut, setMember, requests, myRequest, requestEditor, cancelRequest, answerRequest, clubPhotos, setClubPhoto],
+    () => ({ status, user, role, members, lastSync, error, online, pending, canRequest, signIn, signOut, setMember, requests, myRequest, requestEditor, cancelRequest, answerRequest, clubPhotos, setClubPhoto, setClubLogo }),
+    [status, user, role, members, lastSync, error, online, pending, canRequest, signIn, signOut, setMember, requests, myRequest, requestEditor, cancelRequest, answerRequest, clubPhotos, setClubPhoto, setClubLogo],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }
@@ -620,5 +664,39 @@ export function useSetPhoto() {
       } else setPhoto(player.name, photo);
     },
     [status, user, setClubPhoto, setPhoto],
+  );
+}
+
+/** A look as the club keeps it (JSON), or null if it isn't one. */
+function parseLook(json: unknown): TeamLook | null {
+  if (typeof json !== 'string') return null;
+  try {
+    const x = JSON.parse(json) as TeamLook;
+    const logoOk = x?.logo && (typeof (x.logo as { preset?: unknown }).preset === 'string' || typeof (x.logo as { image?: unknown }).image === 'string');
+    const coloursOk = Array.isArray(x?.colors) && x.colors.length === 2 && x.colors.every((c) => typeof c === 'string');
+    return logoOk && coloursOk ? x : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Set or take away (null) a side's logo: for the whole club on the live app (the admin's to change), on this phone
+ * anywhere else. Throws when the club refuses it.
+ */
+export function useSetTeamLook() {
+  const { setLook } = useTeamLooks();
+  const { status, user, setClubLogo } = useClubSync();
+  return useCallback(
+    async (team: string, look: TeamLook | null) => {
+      if (status !== 'unavailable' && user) {
+        await setClubLogo(team, look);
+        // The club's is the one now: this phone's own would only hide behind it.
+        setLook(team, null);
+        return;
+      }
+      if (!setLook(team, look)) throw new Error('Couldn’t save the logo. Try again.');
+    },
+    [status, user, setClubLogo, setLook],
   );
 }

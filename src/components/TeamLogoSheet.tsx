@@ -2,46 +2,52 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { useState } from 'react';
 import { Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { LOGO_PRESETS, presetLogoSvg, teamLookOf } from '../engine/teamLooks.ts';
+import { LOGO_PRESETS, presetLogoSvg, teamLookOf, type TeamLook } from '../engine/teamLooks.ts';
 import { pickLogo } from '../store/files.ts';
 import { useTeamLooks } from '../store/teamLooks.tsx';
+import { useSetTeamLook } from '../store/sync.tsx';
 import { colors, font, lookKit, radius, space } from '../theme.ts';
 import { KitWall } from './Kit.tsx';
 import { useLayout } from './layout.tsx';
 import { Button, PressableScale, Sheet, type ToastTone } from './ui.tsx';
 
 // A side's logo, changed on its page: one of the badges (each shown with the colours and wallpaper that come with it),
-// or a picture of its own, whose colours are picked from it. The side's page, its players' pages and every crest follow.
+// or a picture of its own, whose colours are picked from it. The side's page, its players' pages and every crest follow,
+// for everyone in the club on the live app.
 
 export function TeamLogoSheet({ team, visible, onClose, notify }: { team: string; visible: boolean; onClose: () => void; notify: (text: string, tone?: ToastTone) => void }) {
-  const { setLook } = useTeamLooks();
+  // Redraws when a look changes, here or from the club.
+  useTeamLooks();
+  const setLook = useSetTeamLook();
   const [busy, setBusy] = useState(false);
   const { height } = useLayout();
   const current = teamLookOf(team);
   const chosen = current && 'preset' in current.logo ? current.logo.preset : null;
 
-  const choose = (id: string, colors: [string, string]) => {
-    if (!setLook(team, { logo: { preset: id }, colors })) return notify('Couldn’t save the logo. Try again.', 'error');
-    onClose();
-  };
-  const upload = async () => {
+  /** Saves it (for the whole club on the live app), closing on success and saying why on failure. */
+  const save = async (look: TeamLook | null, done?: string) => {
     setBusy(true);
     try {
-      const picked = await pickLogo();
-      if (!picked) return;
-      if (!setLook(team, { logo: { image: picked.image }, colors: picked.colors })) return notify('That picture is too big to keep. Try a smaller one.', 'error');
-      notify('Colours picked from your logo', 'success');
+      await setLook(team, look);
+      if (done) notify(done, 'success');
       onClose();
     } catch (e) {
-      notify(e instanceof Error ? e.message : 'Couldn’t open that picture.', 'error');
+      notify(e instanceof Error && e.message ? `Couldn’t save the logo. ${e.message}` : 'Couldn’t save the logo. Try again.', 'error');
     } finally {
       setBusy(false);
     }
   };
-  const original = () => {
-    setLook(team, null);
-    onClose();
+  const choose = (id: string, colors: [string, string]) => void save({ logo: { preset: id }, colors });
+  const upload = async () => {
+    let picked: Awaited<ReturnType<typeof pickLogo>>;
+    try {
+      picked = await pickLogo();
+    } catch (e) {
+      return notify(e instanceof Error ? e.message : 'Couldn’t open that picture.', 'error');
+    }
+    if (picked) await save({ logo: { image: picked.image }, colors: picked.colors }, 'Colours picked from your logo');
   };
+  const original = () => void save(null);
 
   return (
     <Sheet visible={visible} onClose={onClose} title="Team logo">
@@ -55,6 +61,7 @@ export function TeamLogoSheet({ team, visible, onClose, notify }: { team: string
               <PressableScale
                 key={p.id}
                 scaleTo={0.94}
+                disabled={busy}
                 onPress={() => choose(p.id, p.colors)}
                 accessibilityLabel={`${p.label} logo`}
                 accessibilityState={{ selected: chosen === p.id }}

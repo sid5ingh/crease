@@ -411,10 +411,10 @@ export default function TeamScreen() {
       <TeamCrest name={name} size={crestSize} />
     </Glass>
   );
-  // Editors change the logo by tapping it: a small pencil says so. The colours and pattern follow it.
+  // The admin changes the logo (for the whole club) by tapping it: a small pencil says so. The colours and pattern follow.
   const crestN = (
     <PopIn turn={-8}>
-      {access.score ? (
+      {access.admin ? (
         <PressableScale scaleTo={0.94} accessibilityLabel={`Change ${t.name}'s logo`} onPress={() => setLogoOpen(true)}>
           {crestDisc}
           <View style={styles.crestEdit}>
