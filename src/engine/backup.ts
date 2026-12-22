@@ -67,7 +67,7 @@ export function seriesFileName(m: Match, when = new Date(), ext: 'pdf' | 'png' =
 export const recordBookFileName = (when = new Date(), ext: 'json' | 'pdf' | 'png' = 'pdf') => `Crease Record Book - ${fileDate(when)}.${ext}`;
 
 /** The result picture of a match. */
-export const pictureFileName = (m: Match) => `${clean(`${m.teams[0].name} vs ${m.teams[1].name} - Result - ${fileDate(m.createdAt)}`)}.png`;
+export const pictureFileName = (m: Match, what = 'Result') => `${clean(`${m.teams[0].name} vs ${m.teams[1].name} - ${what} - ${fileDate(m.createdAt)}`)}.png`;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null;
 

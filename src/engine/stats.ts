@@ -1,6 +1,6 @@
 import { matchState, oversText } from './engine.ts';
 import { displayName, norm, setAliases } from './aliases.ts';
-import type { Match, Team } from './types.ts';
+import type { Match, Team, WicketKind } from './types.ts';
 
 // Career numbers across every saved match. A player is the same person when the team name and player name
 // match (ignoring case and spaces), which also works for matches scored before squads were saved. A regular
@@ -185,9 +185,26 @@ export function careerStats(matches: Match[]): Career[] {
   return [...careers.values()];
 }
 
-export type PlayerOfMatch = { id: string; key: string; name: string; team: string; summary: string };
+/** What one player did in a match, by suit. */
+export type MatchFigures = {
+  batting: { runs: number; balls: number; notOut: boolean; fours: number; sixes: number } | null;
+  bowling: { wickets: number; runs: number; balls: number; maidens: number } | null;
+  catches: number;
+  runOuts: number;
+  stumpings: number;
+};
 
-type Impact = {
+export type PlayerOfMatch = {
+  id: string;
+  key: string;
+  name: string;
+  team: string;
+  /** Their match in a line: "30 (8)  ·  1/11  ·  1 catch". */
+  summary: string;
+  line: MatchFigures;
+};
+
+type Impact = MatchFigures & {
   id: string;
   key: string;
   name: string;
@@ -195,15 +212,9 @@ type Impact = {
   /** The side they played for in this match. */
   teamId: string;
   score: number;
-  runs: number;
-  balls: number;
-  notOut: boolean;
-  batted: boolean;
-  wickets: number;
-  conceded: number;
-  bowled: boolean;
-  field: number;
 };
+
+const FIELDING: Partial<Record<WicketKind, 'catches' | 'runOuts' | 'stumpings'>> = { caught: 'catches', runout: 'runOuts', stumped: 'stumpings' };
 
 /**
  * How much each player did in one finished match: runs (with a nudge for scoring fast), 20 a wicket, 5 a maiden,
@@ -218,9 +229,8 @@ function impacts(match: Match): Impact[] {
     let l = lines.get(id);
     if (!l) {
       const team = match.teams.find((t) => t.players.some((p) => p.id === id))!;
-      const name = team.players.find((p) => p.id === id)!.name;
       const p = team.players.find((x) => x.id === id)!;
-      l = { id, key: keyFor(team, p), name, team: p.common ? COMMON_TEAM : team.name, teamId: team.id, score: 0, runs: 0, balls: 0, notOut: false, batted: false, wickets: 0, conceded: 0, bowled: false, field: 0 };
+      l = { id, key: keyFor(team, p), name: p.name, team: p.common ? COMMON_TEAM : team.name, teamId: team.id, score: 0, batting: null, bowling: null, catches: 0, runOuts: 0, stumpings: 0 };
       lines.set(id, l);
     }
     return l;
@@ -233,11 +243,11 @@ function impacts(match: Match): Impact[] {
       const l = line(b.id);
       const sr = b.balls ? (b.runs * 100) / b.balls : 0;
       l.score += b.runs + (b.balls >= 6 ? Math.max(0, (sr - 100) / 20) : 0);
-      Object.assign(l, { runs: b.runs, balls: b.balls, notOut: !b.out, batted: true });
+      l.batting = { runs: b.runs, balls: b.balls, notOut: !b.out, fours: b.fours, sixes: b.sixes };
       if (b.out?.fielder) {
         const f = line(b.out.fielder);
         f.score += 8;
-        f.field += 1;
+        f[FIELDING[b.out.kind] ?? 'catches'] += 1;
       }
     }
     for (const bw of inn.bowlers) {
@@ -246,7 +256,7 @@ function impacts(match: Match): Impact[] {
       l.score += bw.wickets * 20 + bw.maidens * 5;
       // A tight spell saves runs and an expensive one gives them away, against how fast this match was scored.
       if (bw.balls >= 6) l.score += perBall * bw.balls - bw.runs;
-      Object.assign(l, { wickets: bw.wickets, conceded: bw.runs, bowled: true });
+      l.bowling = { wickets: bw.wickets, runs: bw.runs, balls: bw.balls, maidens: bw.maidens };
     }
   }
   // Blank names ("Player 3") could be anyone: they can't win an award.
@@ -256,24 +266,35 @@ function impacts(match: Match): Impact[] {
 /** How far ahead a player on the losing side must be to take the award from the winners. */
 export const LOSER_MARGIN = 1.5;
 
-/** One player's match in a line: "34* (20) · 2/18 · 1 in the field". */
-function summaryOf(best: Impact): string {
+const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** One player's match in a line: "34* (20)  ·  2/18  ·  1 catch  ·  1 run out". */
+export function summaryOf(l: MatchFigures): string {
   const parts = [
-    best.batted ? `${best.runs}${best.notOut ? '*' : ''} (${best.balls})` : '',
-    best.bowled ? `${best.wickets}/${best.conceded}` : '',
-    best.field ? `${best.field} in the field` : '',
+    l.batting ? `${l.batting.runs}${l.batting.notOut ? '*' : ''} (${l.batting.balls})` : '',
+    l.bowling ? `${l.bowling.wickets}/${l.bowling.runs}` : '',
+    l.catches ? count(l.catches, 'catch', 'catches') : '',
+    l.runOuts ? count(l.runOuts, 'run out') : '',
+    l.stumpings ? count(l.stumpings, 'stumping') : '',
   ].filter(Boolean);
-  return parts.join('  ·  ');
+  return parts.join('  ·  ') || 'did not bat or bowl';
 }
 
-const asAward = (i: Impact): PlayerOfMatch => ({ id: i.id, key: i.key, name: i.name, team: i.team, summary: summaryOf(i) });
+const asAward = (i: Impact): PlayerOfMatch => {
+  const line: MatchFigures = { batting: i.batting, bowling: i.bowling, catches: i.catches, runOuts: i.runOuts, stumpings: i.stumpings };
+  return { id: i.id, key: i.key, name: i.name, team: i.team, summary: summaryOf(line), line };
+};
+
+const NOTHING: MatchFigures = { batting: null, bowling: null, catches: 0, runOuts: 0, stumpings: 0 };
 
 /** Everyone who played a finished match, biggest impact first, with their line: the choices for Player of the Match. */
 export function momChoices(match: Match): (PlayerOfMatch & { score: number })[] {
   const played = impacts(match);
   const ids = new Set(played.map((i) => i.id));
   const rest = match.teams.flatMap((t) =>
-    t.players.filter((p) => !ids.has(p.id) && !isPlaceholder(p.name)).map((p) => ({ id: p.id, key: keyFor(t, p), name: p.name, team: p.common ? COMMON_TEAM : t.name, summary: 'did not bat or bowl', score: -Infinity })),
+    t.players
+      .filter((p) => !ids.has(p.id) && !isPlaceholder(p.name))
+      .map((p) => ({ id: p.id, key: keyFor(t, p), name: p.name, team: p.common ? COMMON_TEAM : t.name, summary: summaryOf(NOTHING), line: NOTHING, score: -Infinity })),
   );
   return [...played.sort((a, b) => b.score - a.score).map((i) => ({ ...asAward(i), score: i.score })), ...rest];
 }
@@ -287,7 +308,10 @@ export function playerOfTheMatch(match: Match): PlayerOfMatch | null {
   if (!all.length) return null;
   if (match.mom) {
     const chosen = momChoices(match).find((c) => c.id === match.mom);
-    if (chosen) return { id: chosen.id, key: chosen.key, name: chosen.name, team: chosen.team, summary: chosen.summary };
+    if (chosen) {
+      const { id, key, name, team, summary, line } = chosen;
+      return { id, key, name, team, summary, line };
+    }
   }
   const winner = matchState(match).winner;
   const winners = all.find((i) => i.teamId === winner);
@@ -354,7 +378,7 @@ export function seriesState(seriesMatches: Match[]): SeriesState {
   let ties = 0;
   let played = 0;
   let live = false;
-  const totals = new Map<string, Impact & { matches: number }>();
+  const totals = new Map<string, { key: string; name: string; team: string; score: number; runs: number; wickets: number; matches: number }>();
 
   for (const m of matches) {
     const st = matchState(m);
@@ -367,16 +391,13 @@ export function seriesState(seriesMatches: Match[]): SeriesState {
     if (!winner) ties += 1;
     else wins[norm(winner) === norm(teams[0]) ? 0 : 1] += 1;
     for (const i of impacts(m)) {
-      const t = totals.get(i.key);
-      if (!t) totals.set(i.key, { ...i, matches: 1 });
-      else {
-        t.score += i.score;
-        t.runs += i.runs;
-        t.wickets += i.wickets;
-        t.field += i.field;
-        t.matches += 1;
-        t.name = i.name;
-      }
+      const t = totals.get(i.key) ?? { key: i.key, name: i.name, team: i.team, score: 0, runs: 0, wickets: 0, matches: 0 };
+      t.score += i.score;
+      t.runs += i.batting?.runs ?? 0;
+      t.wickets += i.bowling?.wickets ?? 0;
+      t.matches += 1;
+      t.name = i.name;
+      totals.set(i.key, t);
     }
   }
 

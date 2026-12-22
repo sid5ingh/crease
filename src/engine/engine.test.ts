@@ -336,6 +336,28 @@ test('player of the match', () => {
   const potm = playerOfTheMatch(m)!;
   assert.equal(potm.name, 'a3');
   assert.equal(potm.summary, '3/0');
+  assert.deepEqual(potm.line.bowling, { wickets: 3, runs: 0, balls: 3, maidens: 0 });
+});
+
+test('player of the match counts catches, run outs and stumpings apart, and fours and sixes', () => {
+  let m = start(setup({ overs: 1 }));
+  m = play(m, ball(6), ball(6), ball(4), ball(1), ball(0), ball(0));
+  m = start(m, 'b1', 'b2', 'a3');
+  m = play(
+    m,
+    ball(0, undefined, { kind: 'caught', playerOut: 'b1', fielder: 'a2' }),
+    { type: 'batter', batter: 'b3' },
+    ball(0, undefined, { kind: 'runout', playerOut: 'b3', fielder: 'a2' }),
+    { type: 'batter', batter: 'b4' },
+    ball(0, undefined, { kind: 'caught', playerOut: 'b4', fielder: 'a2' }),
+  );
+  const a2 = momChoices(m).find((c) => c.name === 'a2')!;
+  assert.equal(a2.line.catches, 2);
+  assert.equal(a2.line.runOuts, 1);
+  assert.equal(a2.line.stumpings, 0);
+  assert.equal(a2.summary.split('  ·  ').slice(-2).join(' | '), '2 catches | 1 run out');
+  const a1 = momChoices(m).find((c) => c.name === 'a1')!;
+  assert.deepEqual(a1.line.batting, { runs: 17, balls: 4, notOut: true, fours: 1, sixes: 2 });
 });
 
 test('player of the match goes to the winners unless a loser did half as much again, and can be picked by hand', () => {

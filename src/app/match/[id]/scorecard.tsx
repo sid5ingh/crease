@@ -7,6 +7,7 @@ import { AFTER_FLOOD, Flood, Glass, ScrollEdgeBar, useFloodEdge, FloodZone } fro
 import { ShareCardSheet } from '../../../components/ShareCard.tsx';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlayerAvatar } from '../../../components/Avatar.tsx';
+import { MomAward, momRating } from '../../../components/MomAward.tsx';
 import { OverEditSheet } from '../../../components/OverEditSheet.tsx';
 import { AddPlayerSheet, PlayerEditSheet } from '../../../components/PlayerEditSheet.tsx';
 import { ExportSheet } from '../../../components/ExportSheet.tsx';
@@ -18,7 +19,7 @@ import { SeamDivider } from '../../../components/cricket.tsx';
 import { useMatchSwipe } from '../../../components/MatchSwipe.tsx';
 import { StumpsScreen } from '../../../components/ErrorBoundary.tsx';
 import { CountUp, Pulse, PopIn, Rise } from '../../../components/motion.tsx';
-import { BallChip, Button, Card, IconButton, MetaPill, PressableScale, Screen, SectionLabel, Segmented, Sheet, useToast, WideHead } from '../../../components/ui.tsx';
+import { BallChip, Button, Card, IconButton, MetaPill, PressableScale, Screen, SectionLabel, Segmented, Sheet, useToast, WideHead, type ToastTone } from '../../../components/ui.tsx';
 import { Columns, Page, useLayout } from '../../../components/layout.tsx';
 import { BOWLER_WICKETS, dismissal, fairBalls, matchState, oversText, playerName, replaceOver, retirements, setRetirement, type BatterLine, type BowlerLine, type InningsState, type MatchState } from '../../../engine/engine.ts';
 import { displayName, isPlaceholder, keyFor, momChoices, playerOfTheMatch, type PlayerOfMatch } from '../../../engine/stats.ts';
@@ -315,12 +316,14 @@ function ResultHero({
   mom,
   wide,
   top,
+  notify,
 }: {
   match: Match;
   state: MatchState;
   mom: PlayerOfMatch | null;
   wide: boolean;
   top?: ReactNode;
+  notify: (text: string, tone?: ToastTone) => void;
 }) {
   const date = new Date(match.createdAt).toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
   const tossTeam = match.teams.find((t) => t.id === match.toss.winner)?.name;
@@ -394,35 +397,17 @@ function ResultHero({
       </View>
 
       {mom && (
-        <Glass tone="onColor" style={[styles.momChip, wide && { alignSelf: 'flex-start', minWidth: 440 }]}>
-          <PressableScale
-            scaleTo={0.98}
+        <View style={wide && { alignSelf: 'flex-start', width: 560 }}>
+          <MomAward
+            award={mom}
+            rating={momRating(match, mom)}
+            picked={Boolean(match.mom)}
             disabled={isPlaceholder(mom.name)}
-            dimWhenDisabled={false}
             onPress={() => router.push({ pathname: '/player/[key]', params: { key: mom.key } })}
-            accessibilityLabel={`Player of the Match: ${mom.name}, ${mom.team}, ${mom.summary}`}
-            wrapStyle={{ flex: 1, minWidth: 0 }}
-            style={styles.momMain}
-          >
-            <View>
-              <PlayerAvatar name={mom.name} size={44} />
-              <View style={styles.momStar}>
-                <Icon name="star" size={11} color={colors.gold} />
-              </View>
-            </View>
-            <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={styles.momLabel} numberOfLines={1}>
-                Player of the Match{match.mom ? ' · picked by hand' : ''}
-              </Text>
-              <Text style={styles.momName} numberOfLines={1}>
-                {mom.name}
-              </Text>
-              <Text style={styles.momSum} numberOfLines={1}>
-                {mom.team} · {mom.summary}
-              </Text>
-            </View>
-          </PressableScale>
-        </Glass>
+            match={match}
+            notify={notify}
+          />
+        </View>
       )}
 
       {(state.innings.length > 2 || tossTeam) && (
@@ -1163,6 +1148,7 @@ export default function Scorecard() {
     state,
     mom,
     wide,
+    notify: toast.show,
   };
   const pageBody = (
     <Rise key={shown} index={0} step={0}>
@@ -1306,12 +1292,6 @@ const styles = StyleSheet.create({
   scoreWk: { color: 'rgba(255,255,255,0.6)', fontSize: 28, letterSpacing: -0.8, ...font.heavy, ...type.num },
   sideOvers: { color: 'rgba(255,255,255,0.8)', fontSize: 13, ...font.medium, ...type.num, marginTop: -4 },
   heroNote: { color: 'rgba(255,255,255,0.75)', fontSize: 13, lineHeight: 18, ...font.medium },
-  momChip: { flexDirection: 'row', alignItems: 'center', gap: space.md, borderRadius: 26, paddingVertical: space.sm + 2, paddingLeft: space.sm + 2, paddingRight: space.md },
-  momMain: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  momStar: { position: 'absolute', right: -3, bottom: -3, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
-  momLabel: { color: 'rgba(255,255,255,0.8)', fontSize: 12, ...font.semibold },
-  momName: { color: '#FFFFFF', fontSize: 17, lineHeight: 22, ...font.bold },
-  momSum: { color: 'rgba(255,255,255,0.8)', fontSize: 13, ...font.regular },
 
   // The scroll edge: small round buttons on the bar, the tabs settling under it.
   edgeButton: { width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.inset },

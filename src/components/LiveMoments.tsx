@@ -1,4 +1,4 @@
-import { MomAward } from './MomAward.tsx';
+import { MomAward, momRating } from './MomAward.tsx';
 import { Icon } from './Icon.tsx';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
@@ -417,9 +417,10 @@ export function ResultView({ match, state, matches, a, bare }: { match: Match; s
       {potm && (
         <View style={{ marginTop: pending || !bare ? space.md : 0 }}>
           <MomAward
-            name={potm.name}
-            team={potm.team}
-            summary={potm.summary}
+            award={potm}
+            rating={momRating(match, potm)}
+            picked={Boolean(match.mom)}
+            match={match}
             disabled={isPlaceholder(potm.name)}
             onPress={() => router.push({ pathname: '/player/[key]', params: { key: potm.key } })}
           />

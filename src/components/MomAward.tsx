@@ -1,23 +1,28 @@
 import { Icon } from './Icon.tsx';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
-import Svg, { Defs, Path, RadialGradient, Rect, Stop } from 'react-native-svg';
+import { captureRef } from 'react-native-view-shot';
+import Svg, { Path } from 'react-native-svg';
 import { photoFor } from '../engine/photos.ts';
-import { displayName } from '../engine/stats.ts';
+import { matchRatings } from '../engine/ratings.ts';
+import { displayName, type MatchFigures, type PlayerOfMatch } from '../engine/stats.ts';
+import type { Match } from '../engine/types.ts';
 import { usePhotos } from '../store/sync.tsx';
-import { colors, font, hero, isDay, radius, space, type } from '../theme.ts';
-import { Jersey } from './cricket.tsx';
+import { colors, font, kitOf, space, type Kit } from '../theme.ts';
 import { PopIn } from './motion.tsx';
-import { PressableScale } from './ui.tsx';
 import { useLayout } from './layout.tsx';
 import { crestOf, TeamCrest } from './TeamCrest.tsx';
+import { KitWall } from './Kit.tsx';
+import { useFonts } from 'expo-font';
+import { Anton_400Regular } from '@expo-google-fonts/anton';
+import { MrsSaintDelafield_400Regular } from '@expo-google-fonts/mrs-saint-delafield';
+import { AppMark } from './AppMark.tsx';
+import { shareImage } from '../store/files.ts';
+import { pictureFileName } from '../engine/backup.ts';
+import { Button, PressableScale, Sheet, type ToastTone } from './ui.tsx';
+import { LinearGradient } from 'expo-linear-gradient';
 
-// The Player of the Match as an award moment, the way a broadcast shows it: the player standing in a burst of brass light
-// on the ground at night, the award's name engraved above, their name large, and what they did as labelled chips.
-// Used on the full-time screen and at the top of the scorecard.
-
-const BRASS = colors.gold;
-const BRASS_HI = colors.gold;
+// The Player of the Match as a trophy card, on the full-time screen and at the top of every finished match's scorecard.
 
 /** A photo with its background: the edges and the shoulders melt away, leaving the face and the player. */
 const PHOTO_MASK = 'radial-gradient(ellipse 50% 52% at 50% 40%, #000 58%, rgba(0,0,0,0.6) 74%, transparent 100%)';
@@ -131,150 +136,279 @@ export function PlayerPhoto({ uri }: { uri: string }) {
   return <Image source={{ uri }} resizeMode="contain" accessibilityIgnoresInvertColors style={{ position: 'absolute', left: 0, right: 0, top: 0, bottom: 0 }} />;
 }
 
-/** "30 (8) · 1/11 · 2 catches" split into labelled parts: bat, ball, field. */
-function parts(summary: string): { icon: 'cricket' | 'baseball' | 'hand-back-right'; label: string; value: string }[] {
-  return summary
-    .split('·')
-    .map((x) => x.trim())
-    .filter(Boolean)
-    .map((value) =>
-      /\(\d+\)/.test(value)
-        ? { icon: 'cricket' as const, label: 'Batting', value }
-        : /^\d+\/\d+/.test(value)
-          ? { icon: 'baseball' as const, label: 'Bowling', value }
-          : { icon: 'hand-back-right' as const, label: 'Fielding', value },
-    );
+/** What they did, as poster labels ("30 RUNS", "2 SIXES", "4/22 WICKETS"): the bat or the ball first, whichever did more. */
+function feats(l: MatchFigures): { value: string; label: string }[] {
+  const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+  const bat: { value: string; label: string }[] = [];
+  if (l.batting) {
+    bat.push({ value: `${l.batting.runs}${l.batting.notOut ? '*' : ''}`, label: `RUNS (${l.batting.balls})` });
+    if (l.batting.fours) bat.push({ value: String(l.batting.fours), label: plural(l.batting.fours, 'FOUR', 'FOURS') });
+    if (l.batting.sixes) bat.push({ value: String(l.batting.sixes), label: plural(l.batting.sixes, 'SIX', 'SIXES') });
+  }
+  const ball = l.bowling?.wickets ? [{ value: `${l.bowling.wickets}/${l.bowling.runs}`, label: plural(l.bowling.wickets, 'WICKET', 'WICKETS') }] : [];
+  // A wicket is worth about 20 runs, as the award's own scoring counts it.
+  const ballFirst = (l.bowling?.wickets ?? 0) * 20 > (l.batting?.runs ?? 0);
+  const field: { value: string; label: string }[] = [];
+  if (l.catches) field.push({ value: String(l.catches), label: plural(l.catches, 'CATCH', 'CATCHES') });
+  if (l.runOuts) field.push({ value: String(l.runOuts), label: plural(l.runOuts, 'RUN OUT', 'RUN OUTS') });
+  if (l.stumpings) field.push({ value: String(l.stumpings), label: plural(l.stumpings, 'STUMPING', 'STUMPINGS') });
+  return [...(ballFirst ? [...ball, ...bat] : [...bat, ...ball]), ...field];
 }
 
-/** Rays of brass light behind the player. */
-function Rays({ size }: { size: number }) {
-  const rays = Array.from({ length: 18 }, (_, i) => {
-    const a = (i / 18) * Math.PI * 2;
-    const b = a + Math.PI / 36;
-    return `M50 50 L${50 + 60 * Math.cos(a)} ${50 + 60 * Math.sin(a)} L${50 + 60 * Math.cos(b)} ${50 + 60 * Math.sin(b)} Z`;
-  });
+/** The award winner's rating out of 10 for this match. */
+export const momRating = (match: Match, award: PlayerOfMatch) => matchRatings(match).get(award.key)?.rating;
+
+// The poster's two faces: Anton, tall and heavy, for the letters and the numbers, and Mrs Saint Delafield, a pen's
+// hand, for the name and the signature.
+const POSTER = 'Anton_400Regular';
+const HAND = 'MrsSaintDelafield_400Regular';
+/** Anton's four capitals of POTM are about this many times their size across. */
+const POTM_WIDTH = 2.5;
+
+/** The colours a side's poster wears: its kit (base, gold, its one deep note and its wallpaper), or its crest's. */
+function posterKit(team: string): { base: [string, string]; gold: string; type: string; note: string; kit?: Kit } {
+  const kit = kitOf(team);
+  if (kit) return { base: kit.base, gold: kit.gold, type: kit.type, note: kit.note, kit };
+  const c = crestOf(team);
+  return { base: [c.to, '#0B0B10'], gold: '#C9A45C', type: '#E8CB8A', note: c.from };
+}
+
+/** A signature for the player: their name in a pen's hand, with a flourish swept back under it. */
+function Signature({ name, size, color }: { name: string; size: number; color: string }) {
   return (
-    <View pointerEvents="none" style={{ position: 'absolute', width: size, height: size }}>
-      <Svg width={size} height={size} viewBox="0 0 100 100">
-        <Defs>
-          <RadialGradient id="mr" cx="50" cy="50" r="50" gradientUnits="userSpaceOnUse">
-            <Stop offset="0" stopColor={BRASS_HI} stopOpacity="0.55" />
-            <Stop offset="1" stopColor={BRASS} stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-        {rays.map((d, i) => (
-          <Path key={i} d={d} fill="url(#mr)" />
-        ))}
-        <Rect x="0" y="0" width="100" height="100" fill="url(#mr)" opacity={0.35} />
+    <View style={{ alignItems: 'flex-end' }}>
+      <Text style={{ fontFamily: HAND, fontSize: size, lineHeight: size * 1.25, color, paddingHorizontal: size * 0.2 }} numberOfLines={1}>
+        {displayName(name)}
+      </Text>
+      <Svg width={size * 4.4} height={size * 0.6} viewBox="0 0 220 30" style={{ marginTop: -size * 0.42 }}>
+        <Path d="M214 6 C 200 20, 150 26, 96 21 C 58 17, 24 18, 6 26 C 40 15, 112 13, 168 17" stroke={color} strokeWidth={1.8} strokeLinecap="round" fill="none" />
       </Svg>
     </View>
   );
 }
 
+/** The rating, inked onto the player's picture like a rubber stamp. */
+function RatingStamp({ rating, ink, k }: { rating: number; ink: string; k: number }) {
+  return (
+    <View style={[s.stamp, { borderColor: ink, transform: [{ rotate: '-11deg' }] }]}>
+      <View style={[s.stampInner, { borderColor: ink }]}>
+        <Text style={[s.stampLabel, { color: ink }]}>RATED</Text>
+        <Text style={[s.stampValue, { color: ink, fontSize: 30 * k, lineHeight: 33 * k }]}>{rating.toFixed(1)}</Text>
+        <Text style={[s.stampLabel, { color: ink }]}>OUT OF 10</Text>
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The Player of the Match as a matchday poster in their side's kit: its colours and wallpaper, POTM in tall gold
+ * letters, the player's first name written across them by hand, the player standing in front (their photo, or their
+ * initials) with the rating stamped on, what they did as two-tone labels, and their signature. `match` adds a share
+ * button; `still` is the copy that becomes the picture (no entrance, no button).
+ */
 export function MomAward({
-  name,
-  team,
-  summary,
+  award,
+  rating,
   onPress,
   disabled,
   picked,
-  action,
-  compact,
+  match,
+  notify,
+  still,
 }: {
-  name: string;
-  team: string;
-  summary: string;
+  award: PlayerOfMatch;
+  /** Their rating out of 10 for the match. */
+  rating?: number;
   onPress?: () => void;
   disabled?: boolean;
   /** Picked by hand rather than by Crease. */
   picked?: boolean;
-  /** A small control at the top right, e.g. Change. */
-  action?: ReactNode;
-  compact?: boolean;
+  /** The match it's from: shows the share button. */
+  match?: Match;
+  notify?: (text: string, tone?: ToastTone) => void;
+  still?: boolean;
 }) {
+  const { name, team, summary } = award;
   const photo = photoFor(usePhotos(), name);
   const { wide } = useLayout();
-  const figure = compact ? 128 : wide ? 156 : 112;
-  const initials = displayName(name)
-    .split(/\s+/)
-    .filter(Boolean)
+  const [sharing, setSharing] = useState(false);
+  const [fontsReady] = useFonts({ Anton_400Regular, MrsSaintDelafield_400Regular });
+  const k = wide ? 1.25 : 1;
+  const [width, setWidth] = useState(343 * k);
+  const letters = Math.round((width - 28) / POTM_WIDTH);
+  const look = posterKit(team);
+  const list = feats(award.line);
+  const words = displayName(name).trim().split(/\s+/);
+  const first = words[0] ?? '';
+  const initials = words
     .slice(0, 2)
     .map((w) => w[0]!.toUpperCase())
     .join('');
-  return (
-    <PopIn delay={350} turn={-3}>
-      {/* Frosted glass over whatever sits behind it (the match hero's ground), edged in brass: no backdrop of its own. */}
-      <View style={s.frame}>
-        <PressableScale scaleTo={0.98} disabled={disabled} dimWhenDisabled={false} onPress={onPress} accessibilityLabel={`Player of the Match: ${name}, ${summary}`} style={s.card}>
-          
-          <View style={[s.eyebrow, { marginBottom: space.sm, minHeight: 28 }, action ? { paddingRight: 80 } : null]}>
-            <Icon name="star-four-points" size={11} color={BRASS} />
-            <Text style={s.eyebrowText}>Player of the Match</Text>
-            <Icon name="star-four-points" size={11} color={BRASS} />
+  const card = (
+    <View style={[s.wrap, !fontsReady && { opacity: 0 }]}>
+      <PressableScale
+        scaleTo={0.98}
+        disabled={disabled || still}
+        dimWhenDisabled={false}
+        onPress={onPress}
+        accessibilityLabel={`Player of the Match: ${name}, ${team}${rating !== undefined ? `, rated ${rating.toFixed(1)} out of 10` : ''}. ${summary}`}
+        style={[s.card, { height: 452 * k }]}
+      >
+        <View style={StyleSheet.absoluteFill} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} />
+        <LinearGradient colors={look.base} start={{ x: 0.2, y: 0 }} end={{ x: 0.8, y: 1 }} style={StyleSheet.absoluteFill} />
+        {look.kit && <KitWall kit={look.kit} opacity={0.08} hold={1} gone={1} />}
+        {/* A band of the side's own note behind the player, cut on the slant. */}
+        <View style={[s.band, { width: 150 * k, backgroundColor: look.note }]} />
+        <Text style={[s.kicker, { color: look.type }]}>PLAYER OF THE MATCH</Text>
+        <Text style={[s.potm, { color: look.gold, opacity: 0.38, fontSize: letters, lineHeight: letters * 1.02 }]} numberOfLines={1}>
+          POTM
+        </Text>
+        <Text style={[s.first, { fontSize: 88 * k, lineHeight: 116 * k, top: 84 * k, textShadowColor: look.base[1] }]} numberOfLines={1}>
+          {first}
+        </Text>
+        {/* The player, standing on the foot of the poster, in front of the letters. */}
+        <View style={[s.stage, photo ? { top: 40 * k, width: '88%' } : { top: 92 * k, width: '64%', justifyContent: 'flex-start', paddingTop: 66 * k }]}>
+          {photo ? (
+            <PlayerPhoto uri={photo} />
+          ) : (
+            <View style={[s.portrait, { width: 116 * k, height: 116 * k, borderRadius: 58 * k, borderColor: look.gold }]}>
+              <LinearGradient colors={[look.note, look.base[1]]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={StyleSheet.absoluteFill} />
+              <Text style={[s.initials, { fontSize: 50 * k, color: look.type }]}>{initials}</Text>
+            </View>
+          )}
+        </View>
+        {rating !== undefined && (
+          // Stamped on the body, at the shoulder, clear of the face.
+          <View style={[s.stampAt, photo ? { bottom: 76 * k, right: 12 * k } : { top: 250 * k, right: 16 * k }]}>
+            <RatingStamp rating={rating} ink={look.type} k={k} />
           </View>
-          <View style={s.row}>
-            {/* The player in a burst of light. */}
-            <View style={[s.stage, { width: figure, height: figure + 10 }]}>
-              <Rays size={figure * 1.6} />
-              {photo ? (
-                <PlayerPhoto uri={photo} />
-              ) : (
-                <View style={s.fallback}>
-                  <Jersey size={figure * 0.9} from={crestOf(team).from} to={crestOf(team).to} initials={initials} id={`mj${initials}`} />
-                </View>
-              )}
-              <View style={s.medal}>
-                <Icon name="trophy" size={16} color={isDay ? '#FFFFFF' : '#000000'} />
+        )}
+        {/* What they did, as two-tone labels: the figure on the side's note, the word in gold. */}
+        <View style={[s.feats, { bottom: 24 * k }]}>
+          {list.map((f) => (
+            <View key={f.label} style={s.feat}>
+              <View style={[s.featNum, { backgroundColor: look.note }]}>
+                <Text style={[s.featValue, { fontSize: 28 * k, lineHeight: 34 * k }]}>{f.value}</Text>
+              </View>
+              <View style={s.featWord}>
+                <Text style={[s.featLabel, { color: look.type, fontSize: 14 * k }]}>{f.label}</Text>
               </View>
             </View>
-            <View style={{ flex: 1, minWidth: 0, gap: 8 }}>
-              <Text style={[s.name, (compact || !wide) && { fontSize: 22, lineHeight: 27 }]} numberOfLines={2}>
-                {name}
-              </Text>
-              <View style={s.team}>
-                <TeamCrest name={team} size={18} />
-                <Text style={s.teamText} numberOfLines={1}>
-                  {team}
-                  {picked ? '  ·  picked by hand' : ''}
-                </Text>
-              </View>
-              <View style={s.chips}>
-                {parts(summary).map((p) => (
-                  <View key={p.label + p.value} style={s.chip}>
-                    <Icon name={p.icon} size={13} color={BRASS} />
-                    <View>
-                      <Text style={s.chipValue}>{p.value}</Text>
-                      <Text style={s.chipLabel}>{p.label}</Text>
-                    </View>
-                  </View>
-                ))}
-              </View>
-            </View>
+          ))}
+        </View>
+        {/* The signature and the side, at the foot on the right. */}
+        <View style={[s.right, { bottom: 18 * k }]}>
+          <Signature name={name} size={(photo ? 30 : 34) * k} color="#FFFFFF" />
+          <View style={s.side}>
+            <TeamCrest name={team} size={16} />
+            <Text style={[s.sideText, { color: look.type }]} numberOfLines={1}>
+              {team.toUpperCase()}
+              {picked ? ' · PICKED' : ''}
+            </Text>
           </View>
+        </View>
+      </PressableScale>
+      {/* Outside the card's own button: a button can't hold another one. */}
+      {match && !still && (
+        <PressableScale accessibilityLabel="Share as a picture" scaleTo={0.88} hitSlop={8} onPress={() => setSharing(true)} wrapStyle={s.shareWrap} style={s.share}>
+          <Icon name="share-social-outline" size={16} color="#FFFFFF" />
         </PressableScale>
-        {/* Outside the award's own button: a button can't hold another one. */}
-        {action && <View style={s.action}>{action}</View>}
-      </View>
+      )}
+      {match && !still && <MomShareSheet match={match} award={award} rating={rating} picked={picked} visible={sharing} onClose={() => setSharing(false)} notify={notify} />}
+    </View>
+  );
+  return still ? card : (
+    <PopIn delay={250} turn={-2}>
+      {card}
     </PopIn>
   );
 }
 
+/** Preview the award as a picture, with the match it's from under it, and share it. */
+function MomShareSheet({
+  match,
+  award,
+  rating,
+  picked,
+  visible,
+  onClose,
+  notify,
+}: {
+  match: Match;
+  award: PlayerOfMatch;
+  rating?: number;
+  picked?: boolean;
+  visible: boolean;
+  onClose: () => void;
+  notify?: (text: string, tone?: ToastTone) => void;
+}) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const [busy, setBusy] = useState(false);
+  const date = new Date(match.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  // The card already names the winner's side: the foot says who they played.
+  const own = match.teams.find((t) => t.players.some((p) => p.id === award.id));
+  const opponent = match.teams.find((t) => t.id !== own?.id)?.name ?? match.teams[1].name;
+  const share = async () => {
+    if (!ref.current) return;
+    setBusy(true);
+    try {
+      const uri = await captureRef(ref, { format: 'png', quality: 1, result: Platform.OS === 'web' ? 'data-uri' : 'tmpfile' });
+      const result = await shareImage(uri, pictureFileName(match, 'Player of the Match'));
+      if (result === 'downloaded') notify?.('Picture saved to your downloads');
+      onClose();
+    } catch {
+      notify?.('Couldn’t make the picture. Try again.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Share card">
+      <View style={{ gap: space.lg, paddingBottom: space.md }}>
+        <View ref={ref} collapsable={false} style={s.poster}>
+          <MomAward award={award} rating={rating} picked={picked} still />
+          <View style={s.posterFoot}>
+            <AppMark size={20} />
+            <Text style={s.posterBrand}>Crease</Text>
+            <Text style={s.posterMatch} numberOfLines={1}>
+              v {opponent}, {date}
+            </Text>
+          </View>
+        </View>
+        <Button label={busy ? 'Making it…' : 'Share picture'} icon="share-social-outline" disabled={busy} onPress={share} />
+      </View>
+    </Sheet>
+  );
+}
+
 const s = StyleSheet.create({
-  frame: { borderRadius: radius.lg, backgroundColor: colors.surfaceHi, overflow: 'hidden' },
-  card: { borderRadius: radius.xl, overflow: 'hidden', padding: space.lg },
-  row: { flexDirection: 'row', alignItems: 'center', gap: space.md },
-  stage: { alignItems: 'center', justifyContent: 'center' },
-  fallback: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, alignItems: 'center', justifyContent: 'flex-end' },
-  initials: { position: 'absolute', ...font.posterBlack },
-  medal: { position: 'absolute', right: 6, bottom: 8, width: 30, height: 30, borderRadius: 15, backgroundColor: BRASS, alignItems: 'center', justifyContent: 'center', borderWidth: 2, borderColor: BRASS_HI, boxShadow: '0px 0px 14px rgba(246,223,166,0.6)' } as object,
-  eyebrow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  eyebrowText: { ...type.label, fontSize: 11, letterSpacing: 0, color: BRASS },
-  name: { color: hero.text, ...font.posterBlack, fontSize: 28, lineHeight: 33 },
-  team: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  teamText: { color: hero.muted, fontSize: 12, ...font.semibold, flexShrink: 1 },
-  chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 4 },
-  chip: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: radius.sm, backgroundColor: colors.goldDim, borderWidth: 1, borderColor: 'rgba(227,190,114,0.28)' },
-  chipValue: { color: hero.text, ...font.posterBlack, fontSize: 16, lineHeight: 18, ...type.num },
-  chipLabel: { color: BRASS, ...font.bold, fontSize: 11, letterSpacing: 0 },
-  action: { position: 'absolute', top: space.md + 2, right: space.md + 2 },
+  wrap: { position: 'relative' },
+  card: { borderRadius: 28, overflow: 'hidden' },
+  band: { position: 'absolute', top: -40, bottom: -40, right: 40, opacity: 0.16, transform: [{ skewX: '-12deg' }] },
+  kicker: { position: 'absolute', top: 22, left: 0, right: 0, textAlign: 'center', fontFamily: POSTER, fontSize: 14, letterSpacing: 5 },
+  potm: { position: 'absolute', top: 46, left: 0, right: 0, textAlign: 'center', fontFamily: POSTER, letterSpacing: 2 },
+  first: { position: 'absolute', left: 14, fontFamily: HAND, color: '#FFFFFF', textShadowRadius: 10, textShadowOffset: { width: 0, height: 2 }, transform: [{ rotate: '-8deg' }], zIndex: 1, paddingRight: 24 },
+  stage: { position: 'absolute', right: -6, bottom: 0, alignItems: 'center', justifyContent: 'flex-end', zIndex: 2 },
+  portrait: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 3, boxShadow: '0px 16px 30px rgba(0,0,0,0.4)' } as object,
+  initials: { fontFamily: POSTER, letterSpacing: 1 },
+  stampAt: { position: 'absolute', zIndex: 3 },
+  stamp: { borderWidth: 2, borderRadius: 8, padding: 2.5, backgroundColor: 'rgba(0,0,0,0.32)' },
+  stampInner: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 3, alignItems: 'center' },
+  stampValue: { fontFamily: POSTER, letterSpacing: 0.5 },
+  stampLabel: { fontFamily: POSTER, fontSize: 8, letterSpacing: 2 },
+  feats: { position: 'absolute', left: 18, gap: 6, zIndex: 3 },
+  feat: { flexDirection: 'row', alignItems: 'stretch', alignSelf: 'flex-start', borderRadius: 6, overflow: 'hidden', transform: [{ skewX: '-10deg' }] },
+  featNum: { paddingHorizontal: 10, justifyContent: 'center', minWidth: 44, alignItems: 'center' },
+  featValue: { fontFamily: POSTER, color: '#FFFFFF' },
+  featWord: { paddingHorizontal: 10, justifyContent: 'center', backgroundColor: 'rgba(0,0,0,0.38)' },
+  featLabel: { fontFamily: POSTER, letterSpacing: 1.4 },
+  right: { position: 'absolute', right: 16, alignItems: 'flex-end', gap: 2, zIndex: 3, maxWidth: '52%' },
+  side: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  sideText: { fontFamily: POSTER, fontSize: 12, letterSpacing: 1.4, flexShrink: 1 },
+  shareWrap: { position: 'absolute', top: 12, right: 12, zIndex: 5 },
+  share: { width: 34, height: 34, borderRadius: 17, backgroundColor: 'rgba(255,255,255,0.16)', alignItems: 'center', justifyContent: 'center' },
+  poster: { backgroundColor: colors.bg, padding: space.md, gap: space.md, borderRadius: 24 },
+  posterFoot: { flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 4 },
+  posterBrand: { color: colors.text, fontSize: 15, ...font.heavy },
+  posterMatch: { flex: 1, textAlign: 'right', color: colors.muted, fontSize: 12, ...font.semibold },
 });
