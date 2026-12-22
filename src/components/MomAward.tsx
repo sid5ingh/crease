@@ -188,12 +188,12 @@ function Signature({ name, size, color }: { name: string; size: number; color: s
 }
 
 /** The rating, inked onto the player's picture like a rubber stamp. */
-function RatingStamp({ rating, ink, k }: { rating: number; ink: string; k: number }) {
+function RatingStamp({ rating, ink, k, paper }: { rating: number; ink: string; k: number; paper: string }) {
   return (
-    <View style={[s.stamp, { borderColor: ink, transform: [{ rotate: '-11deg' }] }]}>
+    <View style={[s.stamp, { borderColor: ink, backgroundColor: paper, transform: [{ rotate: '-11deg' }] }]}>
       <View style={[s.stampInner, { borderColor: ink }]}>
         <Text style={[s.stampLabel, { color: ink }]}>RATED</Text>
-        <Text style={[s.stampValue, { color: ink, fontSize: 30 * k, lineHeight: 33 * k }]}>{rating.toFixed(1)}</Text>
+        <Text style={[s.stampValue, { color: ink, fontSize: 24 * k, lineHeight: 27 * k }]}>{rating.toFixed(1)}</Text>
         <Text style={[s.stampLabel, { color: ink }]}>OUT OF 10</Text>
       </View>
     </View>
@@ -277,10 +277,12 @@ export function MomAward({
             </View>
           )}
         </View>
+        {/* The foot of the poster darkens into the side's base, so the signature and the labels read over the photo. */}
+        <LinearGradient pointerEvents="none" colors={[`${look.base[1]}00`, `${look.base[1]}B3`, `${look.base[1]}F2`]} locations={[0, 0.45, 1]} style={[s.foot, { height: 210 * k }]} />
         {rating !== undefined && (
           // Stamped on the body, at the shoulder, clear of the face.
           <View style={[s.stampAt, photo ? { bottom: 76 * k, right: 12 * k } : { top: 250 * k, right: 16 * k }]}>
-            <RatingStamp rating={rating} ink={look.type} k={k} />
+            <RatingStamp rating={rating} ink={look.type} k={k} paper={look.base[1]} />
           </View>
         )}
         {/* What they did, as two-tone labels: the figure on the side's note, the word in gold. */}
@@ -387,15 +389,16 @@ const s = StyleSheet.create({
   band: { position: 'absolute', top: -40, bottom: -40, right: 40, opacity: 0.16, transform: [{ skewX: '-12deg' }] },
   kicker: { position: 'absolute', top: 22, left: 0, right: 0, textAlign: 'center', fontFamily: POSTER, fontSize: 14, letterSpacing: 5 },
   potm: { position: 'absolute', top: 46, left: 0, right: 0, textAlign: 'center', fontFamily: POSTER, letterSpacing: 2 },
-  first: { position: 'absolute', left: 14, fontFamily: HAND, color: '#FFFFFF', textShadowRadius: 10, textShadowOffset: { width: 0, height: 2 }, transform: [{ rotate: '-8deg' }], zIndex: 1, paddingRight: 24 },
+  first: { position: 'absolute', left: 14, fontFamily: HAND, color: '#FFFFFF', textShadowRadius: 10, textShadowOffset: { width: 0, height: 2 }, transform: [{ rotate: '-8deg' }], zIndex: 4, paddingRight: 24 },
   stage: { position: 'absolute', right: -6, bottom: 0, alignItems: 'center', justifyContent: 'flex-end', zIndex: 2 },
   portrait: { overflow: 'hidden', alignItems: 'center', justifyContent: 'center', borderWidth: 3, boxShadow: '0px 16px 30px rgba(0,0,0,0.4)' } as object,
   initials: { fontFamily: POSTER, letterSpacing: 1 },
+  foot: { position: 'absolute', left: 0, right: 0, bottom: 0, zIndex: 2 },
   stampAt: { position: 'absolute', zIndex: 3 },
-  stamp: { borderWidth: 2, borderRadius: 8, padding: 2.5, backgroundColor: 'rgba(0,0,0,0.32)' },
-  stampInner: { borderWidth: 1, borderRadius: 6, paddingHorizontal: 9, paddingVertical: 3, alignItems: 'center' },
+  stamp: { borderWidth: 1.5, borderRadius: 7, padding: 2, boxShadow: '0px 6px 14px rgba(0,0,0,0.45)' } as object,
+  stampInner: { borderWidth: 1, borderRadius: 5, paddingHorizontal: 7, paddingVertical: 2, alignItems: 'center' },
   stampValue: { fontFamily: POSTER, letterSpacing: 0.5 },
-  stampLabel: { fontFamily: POSTER, fontSize: 8, letterSpacing: 2 },
+  stampLabel: { fontFamily: POSTER, fontSize: 7, letterSpacing: 1.6 },
   feats: { position: 'absolute', left: 18, gap: 6, zIndex: 3 },
   feat: { flexDirection: 'row', alignItems: 'stretch', alignSelf: 'flex-start', borderRadius: 6, overflow: 'hidden', transform: [{ skewX: '-10deg' }] },
   featNum: { paddingHorizontal: 10, justifyContent: 'center', minWidth: 44, alignItems: 'center' },
