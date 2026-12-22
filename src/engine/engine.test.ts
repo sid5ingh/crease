@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addEvent, addNamedPlayer, addPlayer, bowlingLimitText, changePlayer, hasPlayed, mergePlayers, removePlayer, swapPlayers, couldComeIn, nameTakenBy, creaseAt, laterArrival, notOutAt, movePlayer, renamePlayer, describeEvent, dismissal, highlights, matchState, newMatch, oversLeft, replaceBall, replaceOver, retirements, setOvers, setRetirement, startSuperOver, undo, type OverBall } from './engine.ts';
+import { addEvent, addNamedPlayer, addPlayer, bowlingLimitText, changePlayer, hasPlayed, mergePlayers, moveFielding, removePlayer, swapPlayers, couldComeIn, nameTakenBy, creaseAt, laterArrival, notOutAt, movePlayer, renamePlayer, describeEvent, dismissal, highlights, matchState, newMatch, oversLeft, replaceBall, replaceOver, retirements, setOvers, setRetirement, startSuperOver, undo, type OverBall } from './engine.ts';
 import { momChoices, playerOfTheMatch } from './stats.ts';
 import type { BallEvent, InningsEvent, Match, Rules, Team } from './types.ts';
 
@@ -933,4 +933,28 @@ test('two players on the wrong sides swap places, every ball staying in its slot
   assert.equal(swapped.teams[1].players[2].name, 'a1');
   assert.equal(matchState(swapped).innings[0].batters[0].runs, 5, 'the runs were made in that slot, now under the right name');
   assert.match(String(swapPlayers(m, 'a1', 'a2')), /same side/);
+});
+
+test('a slot that was two people: its overs go to the bowler, then its innings to who really batted', () => {
+  // B bowls: b1 bowls an over, then "b5" (b1 entered again to bowl more) bowls the next.
+  let m = start(setup({ overs: 2 }, 5));
+  m = play(m, ball(1), ball(1), ball(1), ball(1), ball(1), ball(1));
+  m = play(m, { type: 'bowler', bowler: 'b5' }, ball(0), ball(0), ball(0), ball(0), ball(0), ball(1));
+  // B bats: b5 is sent in second by mistake; it was really b4 who batted.
+  m = start(m, 'b1', 'b5', 'a1');
+  m = play(m, ball(1), ball(0, undefined, { kind: 'bowled', playerOut: 'b5' }), { type: 'batter', batter: 'b2' }, ball(2));
+  assert.match(String(mergePlayers(m, 'b5', 'b1')), /both batted/, 'a full merge would make b1 bat twice');
+  // Step 1: the overs go to b1, the batting stays in b5's slot.
+  const fielded = moveFielding(m, 'b5', 'b1') as Match;
+  const s1 = matchState(fielded).innings[0];
+  assert.equal(s1.bowlers.find((b) => b.id === 'b1')!.balls, 12, 'b1 has both overs');
+  assert.ok(!s1.bowlers.some((b) => b.id === 'b5' && b.balls > 0));
+  assert.ok(matchState(fielded).innings[1].batters.some((b) => b.id === 'b5'), 'the innings in that slot stays');
+  // Step 2: b4 didn't bat, so the slot's innings merges into them and the slot goes.
+  const done = mergePlayers(fielded, 'b5', 'b4') as Match;
+  assert.equal(typeof done, 'object');
+  assert.ok(!done.teams[1].players.some((p) => p.id === 'b5'));
+  const second = matchState(done).innings[1];
+  assert.ok(second.batters.some((b) => b.id === 'b4' && b.balls === 1), 'b4 faced the ball they were out to');
+  assert.equal(second.runs, matchState(m).innings[1].runs, 'the score stays');
 });

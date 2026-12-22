@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { addNamedPlayer, changePlayer, hasPlayed, mergePlayers, movePlayer, nameTakenBy, playerName, removePlayer, swapPlayers } from '../engine/engine.ts';
+import { addNamedPlayer, changePlayer, hasFielded, hasPlayed, mergePlayers, moveFielding, movePlayer, nameTakenBy, playerName, removePlayer, swapPlayers } from '../engine/engine.ts';
 import { suggestNames } from '../engine/names.ts';
 import { photoKey } from '../engine/photos.ts';
 import type { Match } from '../engine/types.ts';
@@ -133,6 +133,7 @@ export function PlayerEditSheet({
   const other = match.teams.find((t) => t !== side);
   const me = side?.players.find((p) => p.id === playerId);
   const played = hasPlayed(match, playerId);
+  const fielded = hasFielded(match, playerId);
   const mates = (side?.players ?? []).filter((p) => p.id !== playerId && !p.common);
   const opponents = (other?.players ?? []).filter((p) => !p.common);
   const save = (next: Match | string, message: string) => (typeof next === 'string' ? setError(next) : onSave(next, message));
@@ -220,6 +221,16 @@ export function PlayerEditSheet({
                 icon="link-outline"
                 label={`Merge into ${playerName(match, picked)}`}
                 onPress={() => save(mergePlayers(match, playerId, picked), `${current} merged into ${playerName(match, picked)}`)}
+              />
+            )}
+            {/* One slot that was two people (a bowler entered again, then sent in to bat by mistake): only the overs and
+                catches go; the batting stays, to merge into whoever really batted. */}
+            {picked && fielded && (
+              <Button
+                variant="ghost"
+                icon="baseball"
+                label="Move only the overs and catches"
+                onPress={() => save(moveFielding(match, playerId, picked), `${current}’s overs and catches moved to ${playerName(match, picked)}`)}
               />
             )}
           </>

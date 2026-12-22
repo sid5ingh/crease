@@ -626,10 +626,19 @@ export function changePlayer(
   return { ...match, teams: match.teams.map((t) => ({ ...t, players: t.players.map(next) })) as [Team, Team] };
 }
 
-/** Everything in a match that points at one player, pointed at another: their balls, overs, catches and marks. */
-function repoint(match: Match, from: string, to: string): Match {
+/**
+ * Everything in a match that points at one player, pointed at another: their balls, overs, catches and marks. With
+ * `fieldOnly`, just what they did in the field (their overs, and catches, run-outs and stumpings), not their batting.
+ */
+function repoint(match: Match, from: string, to: string, fieldOnly = false): Match {
   const id = (x: string) => (x === from ? to : x);
   const event = (e: InningsEvent): InningsEvent => {
+    if (fieldOnly)
+      return e.type === 'bowler'
+        ? { ...e, bowler: id(e.bowler) }
+        : e.type === 'ball' && e.wicket?.fielder
+          ? { ...e, wicket: { ...e.wicket, fielder: id(e.wicket.fielder) } }
+          : e;
     switch (e.type) {
       case 'openers':
         return { ...e, striker: id(e.striker), nonStriker: id(e.nonStriker) };
@@ -645,6 +654,7 @@ function repoint(match: Match, from: string, to: string): Match {
     }
   };
   const marks = (m?: Record<string, string>) => m && Object.fromEntries(Object.entries(m).map(([k, v]) => [k, id(v)]));
+  if (fieldOnly) return { ...match, innings: match.innings.map((inn) => ({ ...inn, events: inn.events.map(event) })) };
   return {
     ...match,
     innings: match.innings.map((inn) => ({ ...inn, events: inn.events.map(event) })),
@@ -654,11 +664,15 @@ function repoint(match: Match, from: string, to: string): Match {
   };
 }
 
-/** Whether a player did anything in the match: batted, bowled, or took a catch, run-out or stumping. */
-export function hasPlayed(match: Match, playerId: string): boolean {
-  const state = matchState(match);
-  if (state.innings.some((inn) => inn.batters.some((b) => b.id === playerId) || inn.bowlers.some((b) => b.id === playerId && b.balls > 0))) return true;
+/** Whether a player did anything in the field: bowled a ball, or took a catch, run-out or stumping. */
+export function hasFielded(match: Match, playerId: string): boolean {
+  if (matchState(match).innings.some((inn) => inn.bowlers.some((b) => b.id === playerId && b.balls > 0))) return true;
   return match.innings.some((inn) => inn.events.some((e) => e.type === 'ball' && e.wicket?.fielder === playerId));
+}
+
+/** Whether a player did anything in the match: batted, or anything in the field. */
+export function hasPlayed(match: Match, playerId: string): boolean {
+  return matchState(match).innings.some((inn) => inn.batters.some((b) => b.id === playerId)) || hasFielded(match, playerId);
 }
 
 /** A change to the XI must leave every innings ending as it did: a side can't become all out, or stop being. */
@@ -682,10 +696,27 @@ export function mergePlayers(match: Match, from: string, into: string): Match | 
   if (from === into) return match;
   if (a.common || b.common) return 'The player who plays for both sides can’t be merged.';
   const bothBatted = matchState(match).innings.some((inn) => inn.batters.some((x) => x.id === from) && inn.batters.some((x) => x.id === into));
-  if (bothBatted) return `${playerName(match, a.id)} and ${playerName(match, b.id)} both batted in the same innings, so they can’t be one person.`;
+  if (bothBatted) return `${playerName(match, a.id)} and ${playerName(match, b.id)} both batted in the same innings, so they can’t be one person. Move only the overs and catches instead.`;
   const moved = repoint(match, from, into);
   const next = { ...moved, teams: moved.teams.map((t) => (t.id === side.id ? { ...t, players: t.players.filter((p) => p.id !== from) } : t)) as [Team, Team] };
   if (!sameEnding(match, next)) return `That would change how ${side.name}’s innings ended.`;
+  return next;
+}
+
+/**
+ * One slot that was two people: its overs, catches, run-outs and stumpings go to `to` (the bowler entered again to
+ * bowl more), while its batting stays (someone else batted in it: rename it, or merge it into who that was). Same side
+ * only. The new match, or why not.
+ */
+export function moveFielding(match: Match, from: string, to: string): Match | string {
+  const side = match.teams.find((t) => t.players.some((p) => p.id === from));
+  const a = side?.players.find((p) => p.id === from);
+  const b = side?.players.find((p) => p.id === to);
+  if (!side || !a) return 'That player isn’t in this match.';
+  if (!b) return `${playerName(match, a.id)} and that player are on different sides.`;
+  if (from === to) return match;
+  const next = repoint(match, from, to, true);
+  if (!sameEnding(match, next)) return `That would change how an innings ended.`;
   return next;
 }
 
