@@ -42,8 +42,14 @@ test('every badge draws, in its own colours or the ones given', () => {
   assert.equal(presetLogoSvg('nope', 64), null);
 });
 
+test('a badge wears its own colours as they are now, whatever was saved with it', () => {
+  setTeamLooks({ 'copan royals': { logo: { preset: 'flame' }, colors: ['#123456', '#654321'] } });
+  assert.deepEqual(teamLookOf('Copan Royals')?.colors, LOGO_PRESETS.find((p) => p.id === 'flame')!.colors);
+  setTeamLooks({});
+});
+
 test('a side’s look is found by its name, whatever the spacing and case', () => {
-  setTeamLooks({ [lookKey('Copan  Strikers')]: { logo: { preset: 'flame' }, colors: ['#D9381E', '#FFB627'] } });
+  setTeamLooks({ [lookKey('Copan  Strikers')]: { logo: { image: 'data:image/png;base64,AA==' }, colors: ['#D9381E', '#FFB627'] } });
   assert.equal(teamLookOf(' copan strikers ')?.colors[0], '#D9381E');
   assert.equal(teamLookOf('Copan Royals'), undefined);
   setTeamLooks({});

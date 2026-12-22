@@ -1,14 +1,16 @@
-import { useId } from 'react';
+import { useId, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
-import Svg, { Circle, Defs, G, LinearGradient, Mask, Path, Pattern, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, G, LinearGradient, Mask, Path, Pattern, Rect, Stop, SvgXml } from 'react-native-svg';
 import type { Kit } from '../theme.ts';
+import { paper } from '../engine/papers.ts';
 
 // A side's wallpaper, after the walls heritage shirts are shot against: antique gold line work on the kit's deep base,
 // laid as a repeat so it reads as a printed paper rather than a drawing. Two repeats, so the sides part at a glance:
 // - tiles (Strikers): a grid of squares, every other one a shade lighter, each holding an emblem of its own: the bolt
 //   in a medallion, the ball and its seam, the stumps under an arch, crossed bats.
 // - damask (Royals): the crown inside a laurel wreath over acanthus scrolls and a fleur, between fluted columns.
-// It holds full strength behind the hero and gives way above the flood's fade, so nothing sits in the wash.
+// It holds full strength behind the hero and gives way above the flood's fade, so nothing sits in the wash. A logo chosen
+// on a side's page brings one of the papers in engine/papers instead.
 
 const f = (n: number) => Math.round(n * 10) / 10;
 
@@ -27,17 +29,17 @@ function wreathSide(cx: number, cy: number, r: number, side: 1 | -1) {
   });
 }
 
-function Tiles({ gold, plain }: { gold: string; plain?: boolean }) {
+function Tiles({ gold }: { gold: string }) {
   const S = 96; // a square
   const emblem = (x: number, y: number, which: number) => {
     const t = `translate(${x} ${y})`;
     switch (which) {
-      case 0: // the bolt in a medallion (a star for a look chosen on the side's page)
+      case 0: // the bolt in a medallion
         return (
           <G transform={t}>
             <Circle cx={48} cy={48} r={30} fill="none" stroke={gold} strokeWidth={2.4} />
             <Circle cx={48} cy={48} r={25} fill="none" stroke={gold} strokeWidth={1} />
-            <Path d={plain ? 'M48 26 L53.3 41.2 L69.4 41.6 L56.6 51.4 L61.2 66.8 L48 57.6 L34.8 66.8 L39.4 51.4 L26.6 41.6 L42.7 41.2 Z' : 'M53 24 L35 52 L46 52 L41 73 L61 43 L50 43 L56 24 Z'} fill={gold} />
+            <Path d="M53 24 L35 52 L46 52 L41 73 L61 43 L50 43 L56 24 Z" fill={gold} />
           </G>
         );
       case 1: // the ball and its seam
@@ -97,7 +99,7 @@ function Tiles({ gold, plain }: { gold: string; plain?: boolean }) {
   );
 }
 
-function Damask({ gold, plain }: { gold: string; plain?: boolean }) {
+function Damask({ gold }: { gold: string }) {
   const W = 200;
   const H = 260;
   const cx = W / 2;
@@ -120,20 +122,14 @@ function Damask({ gold, plain }: { gold: string; plain?: boolean }) {
     <>
       {column(0)}
       {column(W)}
-      {/* The crown in its wreath (a star for a look chosen on the side's page). */}
+      {/* The crown in its wreath. */}
       {([1, -1] as const).flatMap((side) => wreathSide(cx, 96, 44, side).map((tr, i) => <Path key={`${side}${i}`} d={LEAF} transform={tr} fill={gold} />))}
       <Path d="M100 142 C94 146 88 146 84 143 M100 142 C106 146 112 146 116 143" fill="none" stroke={gold} strokeWidth={1.8} />
-      {plain ? (
-        <Path d="M100 70 L107.6 89.6 L128.5 90.7 L112.3 103.9 L117.6 124.3 L100 112.9 L82.4 124.3 L87.7 103.9 L71.5 90.7 L92.4 89.6 Z" fill={gold} />
-      ) : (
-        <>
-          <Path d="M80 108 L84 80 L93 94 L100 72 L107 94 L116 80 L120 108 Z" fill={gold} />
-          <Rect x={79} y={111} width={42} height={6} rx={1.5} fill={gold} />
-          {[84, 100, 116].map((x, i) => (
-            <Circle key={x} cx={x} cy={i === 1 ? 68 : 77} r={3} fill={gold} />
-          ))}
-        </>
-      )}
+      <Path d="M80 108 L84 80 L93 94 L100 72 L107 94 L116 80 L120 108 Z" fill={gold} />
+      <Rect x={79} y={111} width={42} height={6} rx={1.5} fill={gold} />
+      {[84, 100, 116].map((x, i) => (
+        <Circle key={x} cx={x} cy={i === 1 ? 68 : 77} r={3} fill={gold} />
+      ))}
       {/* Acanthus scrolls and the fleur between them. */}
       <Path d={scroll} fill="none" stroke={gold} strokeWidth={2.2} strokeLinecap="round" />
       <Path d={scroll} transform={`translate(${W} 0) scale(-1 1)`} fill="none" stroke={gold} strokeWidth={2.2} strokeLinecap="round" />
@@ -156,12 +152,24 @@ export function KitWall({ kit, opacity = 0.24, hold = 0.45, gone = 0.8, color }:
   const ink = color ?? kit.gold;
   const id = `k${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const tiles = kit.wall === 'tiles';
+  // A logo chosen on the side's page brings its own paper, drawn as markup (see engine/papers).
+  const chosen = useMemo(() => {
+    if (!kit.emblem) return null;
+    const p = paper(kit.emblem.paper, kit.emblem.d, ink);
+    return `<svg xmlns="http://www.w3.org/2000/svg" width="100%" height="100%"><defs><pattern id="${id}p" patternUnits="userSpaceOnUse" x="-20" y="-24" width="${p.w}" height="${p.h}">${p.body}</pattern><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFFFFF" stop-opacity="1"/><stop offset="${hold}" stop-color="#FFFFFF" stop-opacity="1"/><stop offset="${gone}" stop-color="#FFFFFF" stop-opacity="0"/><stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/></linearGradient><mask id="${id}m"><rect x="0" y="0" width="100%" height="100%" fill="url(#${id}g)"/></mask></defs><rect x="0" y="0" width="100%" height="100%" fill="url(#${id}p)" mask="url(#${id}m)"/></svg>`;
+  }, [kit.emblem, ink, id, hold, gone]);
+  if (chosen)
+    return (
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
+        <SvgXml xml={chosen} width="100%" height="100%" />
+      </View>
+    );
   return (
     <View pointerEvents="none" style={[StyleSheet.absoluteFill, { opacity }]}>
       <Svg width="100%" height="100%">
         <Defs>
           <Pattern id={`${id}p`} patternUnits="userSpaceOnUse" x={tiles ? -24 : -40} y={tiles ? -30 : -20} width={tiles ? 192 : 200} height={tiles ? 192 : 260}>
-            {tiles ? <Tiles gold={ink} plain={kit.plain} /> : <Damask gold={ink} plain={kit.plain} />}
+            {tiles ? <Tiles gold={ink} /> : <Damask gold={ink} />}
           </Pattern>
           <LinearGradient id={`${id}g`} x1="0" y1="0" x2="0" y2="1">
             <Stop offset="0" stopColor="#FFFFFF" stopOpacity={1} />

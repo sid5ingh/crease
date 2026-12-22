@@ -1,7 +1,8 @@
 import { Appearance, Platform } from 'react-native';
 import type { BallTone } from './engine/engine.ts';
 import { startupPrefs } from './store/prefs.ts';
-import { presetOf, teamLookOf, type TeamLook } from './engine/teamLooks.ts';
+import { PICTURE_EMBLEM, presetOf, teamLookOf, type TeamLook } from './engine/teamLooks.ts';
+import type { Paper } from './engine/papers.ts';
 
 // Apple's system colours (Human Interface Guidelines › Color), light and dark, following the phone's own setting.
 // The grouped look of Settings and Fitness: a grey page, white (or near-black) cards on it, separators between rows.
@@ -237,8 +238,8 @@ export type Kit = {
   /** The base taken light enough to lead type and data on a light page. */
   lead: string;
   wall: 'tiles' | 'damask';
-  /** A look chosen on the side's page: its wallpaper draws a star where the bolt or the crown were. */
-  plain?: boolean;
+  /** A theme chosen on the side's page: its wallpaper is its own emblem, laid out its own way (in place of `wall`). */
+  emblem?: { d: string; paper: Paper };
 };
 const tint = (rgb: string, a: number) => `rgba(${rgb},${a})`;
 function theme(
@@ -312,24 +313,32 @@ const lookThemes = new Map<string, TeamTheme>();
  * white type reads on it) for its accent and floods, the kit's base a deep shade of it, the emblem's colour as the kit's
  * trim (lifted if it's too dark to read on the base) and the badge's wallpaper.
  */
-function lookTheme(name: string, look: TeamLook): TeamTheme {
-  const key = `${name.trim().toLowerCase()}|${look.colors.join('|')}|${'preset' in look.logo ? look.logo.preset : 'image'}`;
-  const known = lookThemes.get(key);
-  if (known) return known;
-  const [main, mark] = look.colors.map((c) => (isHex(c) ? c : '#3A3A3A')) as [string, string];
+/** A chosen theme's kit: the base a deep shade of its main colour, the emblem's colour as the trim (lifted if it's too
+ * dark to read on the base), and its badge's emblem as the wallpaper (a star for a picture). */
+export function lookKit(colors: [string, string], preset?: string): Kit {
+  const [main, mark] = colors.map((c) => (isHex(c) ? c : '#3A3A3A')) as [string, string];
   const strong = forWhite(main);
-  const [r, g, b] = rgbOf(main);
   const trim = luminance(mark) < 0.25 ? tintToward(mark, 0.55) : mark;
-  const wall = 'preset' in look.logo ? (presetOf(look.logo.preset)?.wall ?? 'tiles') : 'tiles';
-  const kit: Kit = {
+  const p = preset ? presetOf(preset) : undefined;
+  return {
     base: isDay ? [shade(strong, 0.5), shade(strong, 0.8)] : [shade(strong, 0.6), shade(strong, 0.88)],
     gold: trim,
     type: tintToward(trim, 0.4),
     note: luminance(main) < 0.08 ? tintToward(main, 0.35) : main,
     lead: shade(strong, 0.2),
-    wall,
-    plain: true,
+    wall: 'tiles',
+    emblem: { d: p?.emblem ?? PICTURE_EMBLEM, paper: p?.paper ?? 'crest' },
   };
+}
+
+function lookTheme(name: string, look: TeamLook): TeamTheme {
+  const key = `${name.trim().toLowerCase()}|${look.colors.join('|')}|${'preset' in look.logo ? look.logo.preset : 'image'}`;
+  const known = lookThemes.get(key);
+  if (known) return known;
+  const main = isHex(look.colors[0]) ? look.colors[0] : '#3A3A3A';
+  const strong = forWhite(main);
+  const [r, g, b] = rgbOf(main);
+  const kit = lookKit(look.colors, 'preset' in look.logo ? look.logo.preset : undefined);
   const t: TeamTheme = {
     label: name.trim(),
     accent: isDay ? strong : tintToward(main, 0.25),

@@ -411,7 +411,7 @@ export default function TeamScreen() {
       <TeamCrest name={name} size={crestSize} />
     </Glass>
   );
-  // Editors change the logo by tapping it: a small pencil says so. The colours follow it.
+  // Editors change the logo by tapping it: a small pencil says so. The colours and pattern follow it.
   const crestN = (
     <PopIn turn={-8}>
       {access.score ? (
