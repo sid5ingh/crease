@@ -1,5 +1,5 @@
 import { Icon } from './Icon.tsx';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Image, Platform, StyleSheet, Text, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import Svg, { Path } from 'react-native-svg';
@@ -155,6 +155,9 @@ function feats(l: MatchFigures): { value: string; label: string }[] {
   return [...(ballFirst ? [...ball, ...bat] : [...bat, ...ball]), ...field];
 }
 
+/** Who the poster is for and what they did: a match's award, or a series' leader with the series added up. */
+export type PosterAward = { key: string; name: string; team: string; summary: string; line: MatchFigures };
+
 /** The award winner's rating out of 10 for this match. */
 export const momRating = (match: Match, award: PlayerOfMatch) => matchRatings(match).get(award.key)?.rating;
 
@@ -212,21 +215,29 @@ export function MomAward({
   onPress,
   disabled,
   picked,
-  match,
+  share,
   notify,
   still,
+  title = 'PLAYER OF THE MATCH',
+  letters: word = 'POTM',
+  note,
 }: {
-  award: PlayerOfMatch;
-  /** Their rating out of 10 for the match. */
+  award: PosterAward;
+  /** Their rating out of 10: for the match, or their average over a series. */
   rating?: number;
   onPress?: () => void;
   disabled?: boolean;
   /** Picked by hand rather than by Crease. */
   picked?: boolean;
-  /** The match it's from: shows the share button. */
-  match?: Match;
+  /** What the shared picture says under the card, and its file name: shows the share button. */
+  share?: PosterShare;
   notify?: (text: string, tone?: ToastTone) => void;
   still?: boolean;
+  /** The award's name across the top, and its letters behind the player. */
+  title?: string;
+  letters?: string;
+  /** A word after the side's name, e.g. "3 MATCHES". */
+  note?: string;
 }) {
   const { name, team, summary } = award;
   const photo = photoFor(usePhotos(), name);
@@ -251,7 +262,7 @@ export function MomAward({
         disabled={disabled || still}
         dimWhenDisabled={false}
         onPress={onPress}
-        accessibilityLabel={`Player of the Match: ${name}, ${team}${rating !== undefined ? `, rated ${rating.toFixed(1)} out of 10` : ''}. ${summary}`}
+        accessibilityLabel={`${title.charAt(0)}${title.slice(1).toLowerCase()}: ${name}, ${team}${rating !== undefined ? `, rated ${rating.toFixed(1)} out of 10` : ''}. ${summary}`}
         style={[s.card, { height: 452 * k }]}
       >
         <View style={StyleSheet.absoluteFill} onLayout={(e) => setWidth(e.nativeEvent.layout.width)} />
@@ -259,9 +270,11 @@ export function MomAward({
         {look.kit && <KitWall kit={look.kit} opacity={0.08} hold={1} gone={1} />}
         {/* A band of the side's own note behind the player, cut on the slant. */}
         <View style={[s.band, { width: 150 * k, backgroundColor: look.note }]} />
-        <Text style={[s.kicker, { color: look.type }]}>PLAYER OF THE MATCH</Text>
+        <Text style={[s.kicker, { color: look.type }]} numberOfLines={1}>
+          {title}
+        </Text>
         <Text style={[s.potm, { color: look.gold, opacity: 0.38, fontSize: letters, lineHeight: letters * 1.02 }]} numberOfLines={1}>
-          POTM
+          {word}
         </Text>
         <Text style={[s.first, { fontSize: 88 * k, lineHeight: 116 * k, top: 84 * k, textShadowColor: look.base[1] }]} numberOfLines={1}>
           {first}
@@ -306,17 +319,22 @@ export function MomAward({
             <Text style={[s.sideText, { color: look.type }]} numberOfLines={1}>
               {team.toUpperCase()}
               {picked ? ' · PICKED' : ''}
+              {note ? ` · ${note}` : ''}
             </Text>
           </View>
         </View>
       </PressableScale>
       {/* Outside the card's own button: a button can't hold another one. */}
-      {match && !still && (
+      {share && !still && (
         <PressableScale accessibilityLabel="Share as a picture" scaleTo={0.88} hitSlop={8} onPress={() => setSharing(true)} wrapStyle={s.shareWrap} style={s.share}>
           <Icon name="share-social-outline" size={16} color="#FFFFFF" />
         </PressableScale>
       )}
-      {match && !still && <MomShareSheet match={match} award={award} rating={rating} picked={picked} visible={sharing} onClose={() => setSharing(false)} notify={notify} />}
+      {share && !still && (
+        <PosterShareSheet share={share} visible={sharing} onClose={() => setSharing(false)} notify={notify}>
+          <MomAward award={award} rating={rating} picked={picked} title={title} letters={word} note={note} still />
+        </PosterShareSheet>
+      )}
     </View>
   );
   return still ? card : (
@@ -326,36 +344,28 @@ export function MomAward({
   );
 }
 
-/** Preview the award as a picture, with the match it's from under it, and share it. */
-function MomShareSheet({
-  match,
-  award,
-  rating,
-  picked,
-  visible,
-  onClose,
-  notify,
-}: {
-  match: Match;
-  award: PlayerOfMatch;
-  rating?: number;
-  picked?: boolean;
-  visible: boolean;
-  onClose: () => void;
-  notify?: (text: string, tone?: ToastTone) => void;
-}) {
-  const ref = useRef<ComponentRef<typeof View>>(null);
-  const [busy, setBusy] = useState(false);
+/** The award as a picture: what it says under the card, and the file's name. */
+export type PosterShare = { footer: string; fileName: string };
+
+/** A match's award as a picture: under the card, who they played and when. */
+export function matchShare(match: Match, award: PlayerOfMatch): PosterShare {
   const date = new Date(match.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
   // The card already names the winner's side: the foot says who they played.
   const own = match.teams.find((t) => t.players.some((p) => p.id === award.id));
   const opponent = match.teams.find((t) => t.id !== own?.id)?.name ?? match.teams[1].name;
-  const share = async () => {
+  return { footer: `v ${opponent}, ${date}`, fileName: pictureFileName(match, 'Player of the Match') };
+}
+
+/** Preview the award as a picture, with what it's for under it, and share it. */
+function PosterShareSheet({ share, visible, onClose, notify, children }: { share: PosterShare; visible: boolean; onClose: () => void; notify?: (text: string, tone?: ToastTone) => void; children: ReactNode }) {
+  const ref = useRef<ComponentRef<typeof View>>(null);
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
     if (!ref.current) return;
     setBusy(true);
     try {
       const uri = await captureRef(ref, { format: 'png', quality: 1, result: Platform.OS === 'web' ? 'data-uri' : 'tmpfile' });
-      const result = await shareImage(uri, pictureFileName(match, 'Player of the Match'));
+      const result = await shareImage(uri, share.fileName);
       if (result === 'downloaded') notify?.('Picture saved to your downloads');
       onClose();
     } catch {
@@ -368,16 +378,16 @@ function MomShareSheet({
     <Sheet visible={visible} onClose={onClose} title="Share card">
       <View style={{ gap: space.lg, paddingBottom: space.md }}>
         <View ref={ref} collapsable={false} style={s.poster}>
-          <MomAward award={award} rating={rating} picked={picked} still />
+          {children}
           <View style={s.posterFoot}>
             <AppMark size={20} />
             <Text style={s.posterBrand}>Crease</Text>
             <Text style={s.posterMatch} numberOfLines={1}>
-              v {opponent}, {date}
+              {share.footer}
             </Text>
           </View>
         </View>
-        <Button label={busy ? 'Making it…' : 'Share picture'} icon="share-social-outline" disabled={busy} onPress={share} />
+        <Button label={busy ? 'Making it…' : 'Share picture'} icon="share-social-outline" disabled={busy} onPress={send} />
       </View>
     </Sheet>
   );

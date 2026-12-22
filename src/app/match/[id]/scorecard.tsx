@@ -7,7 +7,7 @@ import { AFTER_FLOOD, Flood, Glass, ScrollEdgeBar, useFloodEdge, FloodZone } fro
 import { ShareCardSheet } from '../../../components/ShareCard.tsx';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PlayerAvatar } from '../../../components/Avatar.tsx';
-import { MomAward, momRating } from '../../../components/MomAward.tsx';
+import { matchShare, MomAward, momRating } from '../../../components/MomAward.tsx';
 import { OverEditSheet } from '../../../components/OverEditSheet.tsx';
 import { AddPlayerSheet, PlayerEditSheet } from '../../../components/PlayerEditSheet.tsx';
 import { ExportSheet } from '../../../components/ExportSheet.tsx';
@@ -404,7 +404,7 @@ function ResultHero({
             picked={Boolean(match.mom)}
             disabled={isPlaceholder(mom.name)}
             onPress={() => router.push({ pathname: '/player/[key]', params: { key: mom.key } })}
-            match={match}
+            share={matchShare(match, mom)}
             notify={notify}
           />
         </View>

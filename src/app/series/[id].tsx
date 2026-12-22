@@ -10,10 +10,12 @@ import { MatchTicket, SeriesRace } from '../../components/HomeX.tsx';
 import { CountUp, Rise } from '../../components/motion.tsx';
 import { TeamCrest } from '../../components/TeamCrest.tsx';
 import { StumpsScreen } from '../../components/ErrorBoundary.tsx';
-import { BigTitle, Button, FadeIn, IconButton, MetaPill, PressableScale, Screen, SectionLabel, Segmented, Sheet, StatRow, useToast } from '../../components/ui.tsx';
-import { Motif } from '../../components/Motif.tsx';
+import { BigTitle, Button, FadeIn, IconButton, MetaPill, PressableScale, Screen, SectionLabel, Segmented, Sheet, useToast } from '../../components/ui.tsx';
 import { matchState, oversText } from '../../engine/engine.ts';
-import { careerStats, COMMON_TEAM, seriesState } from '../../engine/stats.ts';
+import { careerStats, seriesState } from '../../engine/stats.ts';
+import { matchRatings } from '../../engine/ratings.ts';
+import { seriesFileName } from '../../engine/backup.ts';
+import { MomAward } from '../../components/MomAward.tsx';
 import type { Match } from '../../engine/types.ts';
 import { TeamXI } from '../../components/TeamXI.tsx';
 import { useMatches } from '../../store/matches.tsx';
@@ -258,55 +260,24 @@ export default function SeriesScreen() {
     </View>
   );
 
-  // The honours: Player of the Series as one card of its own (photo ringed in gold, the name big, their numbers in a row
-  // over a faint rosette), and once it's over, the winners under it. What's next is the button up top, not repeated.
-  const mosStats = (s.best?.summary ?? '')
-    .split(' · ')
-    .map((part) => /^(\S+)\s+(.+)$/.exec(part))
-    .filter((m): m is RegExpExecArray => Boolean(m))
-    .map((m) => ({ value: m[1]!, label: m[2]!.charAt(0).toUpperCase() + m[2]!.slice(1) }));
+  // The honours: Player of the Series (or who leads for it) as the same poster as a match's award, in their side's kit,
+  // with their series added up and their average rating; once it's over, the winners under it.
+  const best = s.best;
+  const ratings = best ? s.matches.flatMap((m) => matchRatings(m).get(best.key)?.rating ?? []) : [];
+  const average = ratings.length ? Math.round((ratings.reduce((n, r) => n + r, 0) / ratings.length) * 10) / 10 : undefined;
   const bento = (
     <View style={styles.bento}>
-      {s.best && (
-        <PressableScale
-          scaleTo={0.98}
-          onPress={() => router.push({ pathname: '/player/[key]', params: { key: s.best!.key } })}
-          accessibilityLabel={`${s.over ? 'Player of the Series' : 'Leading for Player of the Series'}: ${s.best.name}, ${s.best.summary}`}
-          style={styles.mos}
-        >
-          <Motif kind="rays" color={colors.gold} opacity={0.05} />
-          <View style={styles.mosTop}>
-            <View>
-              <View style={styles.mosRing}>
-                <PlayerAvatar name={s.best.name} size={72} />
-              </View>
-              <View style={styles.crown}>
-                <Icon name="crown" size={14} color={colors.gold} />
-              </View>
-            </View>
-            <View style={{ flex: 1, minWidth: 0, gap: 4 }}>
-              <Text style={styles.mosEyebrow}>{s.over ? 'PLAYER OF THE SERIES' : 'LEADING FOR PLAYER OF THE SERIES'}</Text>
-              <Text style={styles.mosName} numberOfLines={2}>
-                {s.best.name}
-              </Text>
-              {s.best.team !== COMMON_TEAM && (
-                <View style={styles.winnerRow}>
-                  <TeamCrest name={s.best.team} size={18} />
-                  <Text style={styles.mosTeam} numberOfLines={1}>
-                    {s.best.team}
-                  </Text>
-                </View>
-              )}
-            </View>
-            <Icon name="chevron-forward" size={18} color={colors.faint} />
-          </View>
-          {mosStats.length > 0 && (
-            <>
-              <View style={styles.mosRule} />
-              <StatRow size={24} items={mosStats} />
-            </>
-          )}
-        </PressableScale>
+      {best && (
+        <MomAward
+          award={best}
+          rating={average}
+          title={s.over ? 'PLAYER OF THE SERIES' : 'LEADING THE SERIES'}
+          letters="POTS"
+          note={`${best.matches} ${best.matches === 1 ? 'MATCH' : 'MATCHES'}`}
+          onPress={() => router.push({ pathname: '/player/[key]', params: { key: best.key } })}
+          share={{ footer: `${s.name}, ${s.played} ${s.played === 1 ? 'match' : 'matches'}${s.over ? '' : ' so far'}`, fileName: seriesFileName(s.matches[0]!, new Date(), 'png').replace(' - Series - ', ' - Player of the Series - ') }}
+          notify={toast.show}
+        />
       )}
       {s.over && s.winner && (
         <View style={styles.winnersCard} accessibilityLabel={`Series winners: ${s.winner}, ${hi}–${lo}`}>
@@ -523,18 +494,11 @@ const styles = StyleSheet.create({
   // The honours as bento tiles.
   bento: { gap: space.sm },
   tileName: { flexShrink: 1, color: colors.text, fontSize: 17, lineHeight: 21, ...font.bold },
-  mos: { backgroundColor: colors.surface, borderRadius: 24, padding: space.lg, gap: space.lg, overflow: 'hidden' },
-  mosTop: { flexDirection: 'row', alignItems: 'center', gap: space.lg },
-  mosRing: { padding: 3, borderRadius: 42, borderWidth: 2.5, borderColor: colors.gold },
   mosEyebrow: { color: colors.gold, fontSize: 11, letterSpacing: 0.8, ...font.bold },
-  mosTeam: { color: colors.muted, fontSize: 15, ...font.medium, flexShrink: 1 },
-  mosRule: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
   winnersCard: { flexDirection: 'row', alignItems: 'center', gap: space.md, backgroundColor: colors.surface, borderRadius: 24, padding: space.lg },
   rcCupSmall: { width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.goldDim },
   winnersScore: { color: colors.text, fontSize: 28, letterSpacing: -0.8, ...font.heavy, ...type.num },
   winnerRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  mosName: { color: colors.text, fontSize: 24, lineHeight: 28, letterSpacing: -0.5, ...font.heavy },
-  crown: { position: 'absolute', right: -4, bottom: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center' },
 
   // Leaders: two grouped lists.
   leaders: { flexDirection: 'row', gap: space.sm },

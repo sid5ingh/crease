@@ -263,6 +263,13 @@ function impacts(match: Match): Impact[] {
   return [...lines.values()].filter((l) => !isPlaceholder(l.name));
 }
 
+/** Two lines of figures added up, as a series counts them (an innings is not out only if every one was). */
+function addFigures(a: MatchFigures, b: MatchFigures): MatchFigures {
+  const bat = a.batting && b.batting ? { runs: a.batting.runs + b.batting.runs, balls: a.batting.balls + b.batting.balls, notOut: a.batting.notOut && b.batting.notOut, fours: a.batting.fours + b.batting.fours, sixes: a.batting.sixes + b.batting.sixes } : (a.batting ?? b.batting);
+  const bowl = a.bowling && b.bowling ? { wickets: a.bowling.wickets + b.bowling.wickets, runs: a.bowling.runs + b.bowling.runs, balls: a.bowling.balls + b.bowling.balls, maidens: a.bowling.maidens + b.bowling.maidens } : (a.bowling ?? b.bowling);
+  return { batting: bat, bowling: bowl, catches: a.catches + b.catches, runOuts: a.runOuts + b.runOuts, stumpings: a.stumpings + b.stumpings };
+}
+
 /** How far ahead a player on the losing side must be to take the award from the winners. */
 export const LOSER_MARGIN = 1.5;
 
@@ -348,7 +355,7 @@ export type SeriesState = {
   /** Number of the next match to play, or null if the series is over or a match is still being played. */
   next: number | null;
   /** Player of the Series so far (final once the series is over). */
-  best: { key: string; name: string; team: string; summary: string } | null;
+  best: { key: string; name: string; team: string; summary: string; /** Their series in figures, every match added up. */ line: MatchFigures; matches: number } | null;
 };
 
 /** Every series among these matches, newest first. */
@@ -378,7 +385,7 @@ export function seriesState(seriesMatches: Match[]): SeriesState {
   let ties = 0;
   let played = 0;
   let live = false;
-  const totals = new Map<string, { key: string; name: string; team: string; score: number; runs: number; wickets: number; matches: number }>();
+  const totals = new Map<string, { key: string; name: string; team: string; score: number; runs: number; wickets: number; matches: number; line: MatchFigures }>();
 
   for (const m of matches) {
     const st = matchState(m);
@@ -391,8 +398,9 @@ export function seriesState(seriesMatches: Match[]): SeriesState {
     if (!winner) ties += 1;
     else wins[norm(winner) === norm(teams[0]) ? 0 : 1] += 1;
     for (const i of impacts(m)) {
-      const t = totals.get(i.key) ?? { key: i.key, name: i.name, team: i.team, score: 0, runs: 0, wickets: 0, matches: 0 };
+      const t = totals.get(i.key) ?? { key: i.key, name: i.name, team: i.team, score: 0, runs: 0, wickets: 0, matches: 0, line: { batting: null, bowling: null, catches: 0, runOuts: 0, stumpings: 0 } };
       t.score += i.score;
+      t.line = addFigures(t.line, i);
       t.runs += i.batting?.runs ?? 0;
       t.wickets += i.bowling?.wickets ?? 0;
       t.matches += 1;
@@ -436,6 +444,8 @@ export function seriesState(seriesMatches: Match[]): SeriesState {
           ]
             .filter(Boolean)
             .join(' · '),
+          line: top.line,
+          matches: top.matches,
         }
       : null;
 
