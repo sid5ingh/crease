@@ -3,7 +3,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useAccess, usePhotos } from '../../store/sync.tsx';
 import { photoFor } from '../../engine/photos.ts';
 import { LinearGradient } from 'expo-linear-gradient';
-import { Fragment, useMemo, useRef } from 'react';
+import { Fragment, useMemo, useRef, useState } from 'react';
 import { Animated, Platform, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Avatar, PlayerAvatar, PlayerFigure } from '../../components/Avatar.tsx';
@@ -15,7 +15,9 @@ import { Stars } from '../../components/Stars.tsx';
 import { TeamCrest } from '../../components/TeamCrest.tsx';
 import { RoleIcon, ROLE_NAME, useSquadByName } from '../../components/TeamsX.tsx';
 import { Page, useLayout } from '../../components/layout.tsx';
-import { Card, IconButton, MetaPill, PageToneProvider, PressableScale, Screen, SectionLabel, StatRow, usePageTone } from '../../components/ui.tsx';
+import { Card, IconButton, MetaPill, PageToneProvider, PressableScale, Screen, SectionLabel, StatRow, usePageTone, useToast } from '../../components/ui.tsx';
+import { TeamLogoSheet } from '../../components/TeamLogoSheet.tsx';
+import { useTeamLooks } from '../../store/teamLooks.tsx';
 import { headToHead, teamNames } from '../../engine/records.ts';
 import { allSeries, keyFor, seriesWon } from '../../engine/stats.ts';
 import { StumpsScreen } from '../../components/ErrorBoundary.tsx';
@@ -182,6 +184,10 @@ export default function TeamScreen() {
   const keeper = players.find(({ p }) => team?.keeper === p.id)?.p;
   const form = recentResults(matches, name);
 
+  // Redraws in the side's new colours when its logo changes.
+  useTeamLooks();
+  const toast = useToast();
+  const [logoOpen, setLogoOpen] = useState(false);
   const tone = pageTheme(name);
   const layout = useLayout();
   const { wide, desk } = layout;
@@ -400,11 +406,24 @@ export default function TeamScreen() {
   // On the flood: the crest in a glass disc, the name huge, the form, then the win rate as the one giant number. On a
   // phone the width is used in pairs: the crest beside its pills and form, the win rate beside the captain and keeper.
   const kit = kitOf(name);
+  const crestDisc = (
+    <Glass tone="onColor" style={[styles.crestDisc, { width: disc, height: disc, borderRadius: disc / 2 }, kit && { borderWidth: 1.5, borderColor: kit.gold }]}>
+      <TeamCrest name={name} size={crestSize} />
+    </Glass>
+  );
+  // Editors change the logo by tapping it: a small pencil says so. The colours follow it.
   const crestN = (
     <PopIn turn={-8}>
-      <Glass tone="onColor" style={[styles.crestDisc, { width: disc, height: disc, borderRadius: disc / 2 }, kit && { borderWidth: 1.5, borderColor: kit.gold }]}>
-        <TeamCrest name={name} size={crestSize} />
-      </Glass>
+      {access.score ? (
+        <PressableScale scaleTo={0.94} accessibilityLabel={`Change ${t.name}'s logo`} onPress={() => setLogoOpen(true)}>
+          {crestDisc}
+          <View style={styles.crestEdit}>
+            <Icon name="create-outline" size={14} color="#000000" />
+          </View>
+        </PressableScale>
+      ) : (
+        crestDisc
+      )}
     </PopIn>
   );
   const pillsN = (players.length > 0 || together) && (
@@ -619,6 +638,8 @@ export default function TeamScreen() {
           </Page>
         </Animated.ScrollView>
         <ScrollEdgeBar y={scrollY} from={wide ? 200 : 300} title={t.name} left={<IconButton icon="chevron-back" label="Back" onPress={back} />} />
+        <TeamLogoSheet team={t.name} visible={logoOpen} onClose={() => setLogoOpen(false)} notify={toast.show} />
+        {toast.element}
       </Screen>
     </PageToneProvider>
   );
@@ -631,6 +652,7 @@ const styles = StyleSheet.create({
   hero: { gap: space.xl, paddingBottom: space.md },
   heroSplit: { flexDirection: 'row', alignItems: 'flex-end', gap: space.xxl },
   crestDisc: { alignItems: 'center', justifyContent: 'center' },
+  crestEdit: { position: 'absolute', right: 2, bottom: 2, width: 30, height: 30, borderRadius: 15, backgroundColor: '#FFFFFF', alignItems: 'center', justifyContent: 'center', boxShadow: '0px 2px 8px rgba(0,0,0,0.25)' } as object,
   metaRow: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   name: { color: '#FFFFFF', fontSize: 48, lineHeight: 50, ...font.heavy, letterSpacing: -1.8 },
   winValuePhone: { fontSize: 80, lineHeight: 84, letterSpacing: -3.2 },

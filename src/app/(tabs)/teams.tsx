@@ -38,6 +38,7 @@ import { useSquad } from '../../store/squad.ts';
 import { useAccess } from '../../store/sync.tsx';
 import { colors, font, kitOf, ownTeamTheme, radius, space, type, sideTint, FIELD } from '../../theme.ts';
 import { KitWall } from '../../components/Kit.tsx';
+import { useTeamLooks } from '../../store/teamLooks.tsx';
 
 // The sides: how strong each is on current form, and two even sides from whoever turns up today.
 
@@ -999,6 +1000,8 @@ function AuctionEntry() {
 }
 
 export default function TeamsScreen() {
+  // Redraws in a side's new colours when its logo changes.
+  useTeamLooks();
   const { matches, savedTeams } = useMatches();
   const { squad } = useSquad();
   const table = useMemo(() => strengths(matches, squad), [matches, squad]);

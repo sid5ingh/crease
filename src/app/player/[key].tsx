@@ -37,6 +37,7 @@ import { useAccess, usePhotos, useSetPhoto } from '../../store/sync.tsx';
 import { pickPhoto } from '../../store/files.ts';
 import { colors, radius, space, type, font, forWhite, ink, isDay, pageTheme, sideTint, tintToward } from '../../theme.ts';
 import { photoFor, photoKey } from '../../engine/photos.ts';
+import { useTeamLooks } from '../../store/teamLooks.tsx';
 
 const fmt = (n: number | null, digits = 1) => (n === null ? '–' : n.toFixed(digits));
 const day = (ms: number) => new Date(ms).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
@@ -381,6 +382,8 @@ const TABS: { value: Tab; label: string }[] = [
 ];
 
 export default function PlayerProfile() {
+  // Redraws in a side's new colours when its logo changes.
+  useTeamLooks();
   const { key } = useLocalSearchParams<{ key: string }>();
   const { matches, ready } = useMatches();
   const { key: myKey } = useMe();

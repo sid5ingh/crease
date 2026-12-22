@@ -1,8 +1,9 @@
 import { LinearGradient } from 'expo-linear-gradient';
 import { useId } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { SvgXml } from 'react-native-svg';
-import { teamLogoSvg } from '../engine/teamLogos.ts';
+import { teamLogoImage, teamLogoSvg } from '../engine/teamLogos.ts';
+import { useTeamLooks } from '../store/teamLooks.tsx';
 import { font, isDay, ownTeamTheme } from '../theme.ts';
 
 // A side's badge: its initials on a shield in its own colours. The club's two sides wear their themes (Thunder blue,
@@ -30,6 +31,11 @@ const initials = (name: string) => {
 export function TeamCrest({ name, size = 44 }: { name: string; size?: number }) {
   // Each copy on a page gets its own gradient ids, so they don't mix.
   const id = `t${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+  // Redraws when a side's look changes.
+  useTeamLooks();
+  const picture = teamLogoImage(name);
+  if (picture)
+    return <Image source={{ uri: picture }} resizeMode="contain" style={{ width: size, height: size, borderRadius: size * 0.22 }} accessibilityLabel={name} accessibilityIgnoresInvertColors />;
   const logo = teamLogoSvg(name, size, id);
   if (logo) return <SvgXml xml={logo} width={size} height={size} accessibilityLabel={name} />;
   const c = crestOf(name);

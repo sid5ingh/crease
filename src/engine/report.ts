@@ -1,5 +1,5 @@
 import { brandIconHtml } from './brandIcon.ts';
-import { teamLogoSvg } from './teamLogos.ts';
+import { teamLogoImage, teamLogoSvg } from './teamLogos.ts';
 import { dismissal, matchState, oversText, playerName, type InningsState, type MatchState } from './engine.ts';
 import { careerStats, playerOfTheMatch, seriesState } from './stats.ts';
 import type { Match } from './types.ts';
@@ -43,6 +43,8 @@ const initialsOf = (name: string) => {
 let crestN = 0;
 function crest(name: string, size: number) {
   const id = `rc${crestN++}`;
+  const picture = teamLogoImage(name);
+  if (picture) return `<span class="crest" style="width:${size}px;height:${size}px"><img src="${picture}" width="${size}" height="${size}" alt="" style="display:block;object-fit:contain"></span>`;
   const logo = teamLogoSvg(name, size, id);
   if (logo) return `<span class="crest" style="width:${size}px;height:${size}px">${logo}</span>`;
   const c = sideColour(name);

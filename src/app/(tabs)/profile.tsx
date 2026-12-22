@@ -22,6 +22,7 @@ import { RequestEditor, RoleChip, SignOutButton, SyncLine } from '../../componen
 import { useClubSync, usePhotos, useSetPhoto } from '../../store/sync.tsx';
 import { pickPhoto } from '../../store/files.ts';
 import { colors, font, pageTheme, radius, space, teamTheme, type, sideTint } from '../../theme.ts';
+import { useTeamLooks } from '../../store/teamLooks.tsx';
 
 // My profile: who's signed in and what they can do in the club, and their own cricket once they say which squad
 // player they are. That choice is kept on this phone, for each account. It reads like my own player page: my side's
@@ -30,6 +31,8 @@ import { colors, font, pageTheme, radius, space, teamTheme, type, sideTint } fro
 const fmt = (n: number | null, digits = 1) => (n === null ? '–' : n.toFixed(digits));
 
 export default function ProfileScreen() {
+  // Redraws in a side's new colours when its logo changes.
+  useTeamLooks();
   const insets = useSafeAreaInsets();
   const edge = useFloodEdge(insets.top + 460);
   const { wide, desk, gutter } = useLayout();

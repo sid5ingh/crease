@@ -8,6 +8,8 @@
 // The two differ in every way that shows at a glance: round against angular, bright blue against deep purple.
 // Any other side gets the initials badge from its name instead.
 
+import { presetLogoSvg, teamLookOf } from './teamLooks.ts';
+
 const NAVY = '#061A33';
 const PLUM = '#1E0B33';
 
@@ -24,8 +26,17 @@ const FACE = 'M128 94 L194 112 L190 174 L128 224 L66 174 L62 112 Z';
 const EYES = 'M80 130 L114 138 L110 152 L84 146 Z M176 130 L142 138 L146 152 L172 146 Z';
 const NOSE = 'M104 166 H152 L128 192 Z';
 
+/** A side's logo when it's a picture of its own, uploaded on its page. */
+export const teamLogoImage = (name: string): string | null => {
+  const look = teamLookOf(name);
+  return look && 'image' in look.logo ? look.logo.image : null;
+};
+
 /** A side's own logo as an SVG, or null when it has none. `id` keeps gradients apart when several share a page. */
 export function teamLogoSvg(name: string, size: number, id = 'tl'): string | null {
+  // A look chosen on the side's page comes first: its badge, or none when it's a picture of its own (see teamLogoImage).
+  const look = teamLookOf(name);
+  if (look) return 'preset' in look.logo ? presetLogoSvg(look.logo.preset, size, id, look.colors) : null;
   const key = name.trim().toLowerCase();
   const open = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="-8 -8 272 272">`;
   if (key === 'copan strikers')

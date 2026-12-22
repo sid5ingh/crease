@@ -1,3 +1,4 @@
+import { paletteFromPixels } from '../engine/teamLooks.ts';
 import * as DocumentPicker from 'expo-document-picker';
 import * as Print from 'expo-print';
 import { File, Paths } from 'expo-file-system';
@@ -100,6 +101,45 @@ export async function pickPhoto(): Promise<string | null> {
       if (photo.length <= PHOTO_BYTES) return photo;
     }
     throw new Error('That picture is too big to share. Try a smaller one.');
+  } finally {
+    if (asset.file) URL.revokeObjectURL(url);
+  }
+}
+
+/**
+ * Lets the person pick a picture for a side's logo: returned at no more than 512 pixels across (a see-through one keeps
+ * its background), with the two colours picked from it for the side's theme; null if they backed out. Web only, as photos.
+ */
+export async function pickLogo(): Promise<{ image: string; colors: [string, string] } | null> {
+  if (Platform.OS !== 'web') throw new Error('Set logos in the web app.');
+  const result = await DocumentPicker.getDocumentAsync({ type: 'image/*', copyToCacheDirectory: true, multiple: false });
+  if (result.canceled || !result.assets?.length) return null;
+  const asset = result.assets[0];
+  const url = asset.file ? URL.createObjectURL(asset.file) : asset.uri;
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const i = new Image();
+      i.onload = () => resolve(i);
+      i.onerror = () => reject(new Error('That file isn’t a picture this browser can open.'));
+      i.src = url;
+    });
+    const scale = Math.min(1, 512 / Math.max(img.naturalWidth, img.naturalHeight));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+    const ctx = canvas.getContext('2d')!;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    const clear = seeThrough(ctx, canvas.width, canvas.height);
+    const image = clear ? canvas.toDataURL('image/webp', 0.9) : canvas.toDataURL('image/jpeg', 0.88);
+    // The colours, from a small copy: every pixel of it counts.
+    const small = document.createElement('canvas');
+    small.width = 64;
+    small.height = 64;
+    const sctx = small.getContext('2d')!;
+    sctx.drawImage(img, 0, 0, 64, 64);
+    const colors = paletteFromPixels(sctx.getImageData(0, 0, 64, 64).data);
+    return { image, colors };
   } finally {
     if (asset.file) URL.revokeObjectURL(url);
   }

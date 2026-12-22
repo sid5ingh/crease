@@ -1,6 +1,7 @@
 import { Appearance, Platform } from 'react-native';
 import type { BallTone } from './engine/engine.ts';
 import { startupPrefs } from './store/prefs.ts';
+import { presetOf, teamLookOf, type TeamLook } from './engine/teamLooks.ts';
 
 // Apple's system colours (Human Interface Guidelines › Color), light and dark, following the phone's own setting.
 // The grouped look of Settings and Fitness: a grey page, white (or near-black) cards on it, separators between rows.
@@ -236,6 +237,8 @@ export type Kit = {
   /** The base taken light enough to lead type and data on a light page. */
   lead: string;
   wall: 'tiles' | 'damask';
+  /** A look chosen on the side's page: its wallpaper draws a star where the bolt or the crown were. */
+  plain?: boolean;
 };
 const tint = (rgb: string, a: number) => `rgba(${rgb},${a})`;
 function theme(
@@ -275,7 +278,7 @@ const TEAM_THEMES: Record<string, TeamTheme> = {
   }),
 };
 /** A side's kit, if it has one. */
-export const kitOf = (name?: string | null): Kit | undefined => TEAM_THEMES[(name ?? '').trim().toLowerCase()]?.kit;
+export const kitOf = (name?: string | null): Kit | undefined => ownTeamTheme(name)?.kit;
 /**
  * A side's theme as its own pages wear it: with a kit, the kit over everything below the hero too. The deep base leads
  * (navy, plum) for headings, highlights and the data, the gold edges the cards and warms the haze; after dark, where a
@@ -298,7 +301,51 @@ export const pageTheme = (name?: string | null): TeamTheme | null => {
   };
 };
 /** A side's own theme, if it has one. */
-export const ownTeamTheme = (name?: string | null): TeamTheme | undefined => TEAM_THEMES[(name ?? '').trim().toLowerCase()];
+export const ownTeamTheme = (name?: string | null): TeamTheme | undefined => {
+  const look = teamLookOf(name);
+  return look ? lookTheme(name!, look) : TEAM_THEMES[(name ?? '').trim().toLowerCase()];
+};
+
+const lookThemes = new Map<string, TeamTheme>();
+/**
+ * A side's theme and kit built from the two colours of the look chosen on its page: the main colour (deepened until
+ * white type reads on it) for its accent and floods, the kit's base a deep shade of it, the emblem's colour as the kit's
+ * trim (lifted if it's too dark to read on the base) and the badge's wallpaper.
+ */
+function lookTheme(name: string, look: TeamLook): TeamTheme {
+  const key = `${name.trim().toLowerCase()}|${look.colors.join('|')}|${'preset' in look.logo ? look.logo.preset : 'image'}`;
+  const known = lookThemes.get(key);
+  if (known) return known;
+  const [main, mark] = look.colors.map((c) => (isHex(c) ? c : '#3A3A3A')) as [string, string];
+  const strong = forWhite(main);
+  const [r, g, b] = rgbOf(main);
+  const trim = luminance(mark) < 0.25 ? tintToward(mark, 0.55) : mark;
+  const wall = 'preset' in look.logo ? (presetOf(look.logo.preset)?.wall ?? 'tiles') : 'tiles';
+  const kit: Kit = {
+    base: isDay ? [shade(strong, 0.5), shade(strong, 0.8)] : [shade(strong, 0.6), shade(strong, 0.88)],
+    gold: trim,
+    type: tintToward(trim, 0.4),
+    note: luminance(main) < 0.08 ? tintToward(main, 0.35) : main,
+    lead: shade(strong, 0.2),
+    wall,
+    plain: true,
+  };
+  const t: TeamTheme = {
+    label: name.trim(),
+    accent: isDay ? strong : tintToward(main, 0.25),
+    onAccent: '#FFFFFF',
+    ink: isDay ? shade(strong, 0.15) : tintToward(main, 0.45),
+    hero: gradients.hero,
+    soft: `rgba(${r},${g},${b},0.16)`,
+    glow: gradients.glow,
+    card: colors.surface,
+    line: `rgba(${r},${g},${b},0.35)`,
+    flood: strong,
+    kit,
+  };
+  lookThemes.set(key, t);
+  return t;
+}
 /** A side's own theme; any other side (a one-off XI) plays in the app's own. */
 export const teamTheme = (name?: string | null): TeamTheme =>
   ownTeamTheme(name) ?? {

@@ -7,6 +7,7 @@ import { ErrorBoundary } from '../components/ErrorBoundary.tsx';
 import { MatchesProvider, useMatches } from '../store/matches.tsx';
 import { PrefsProvider, reloadApp } from '../store/prefs.ts';
 import { SquadProvider } from '../store/squad.ts';
+import { TeamLooksProvider } from '../store/teamLooks.tsx';
 import { SyncProvider } from '../store/sync.tsx';
 import { colors, followsPhone, isDay, startupScheme } from '../theme.ts';
 
@@ -96,6 +97,7 @@ export default function RootLayout() {
       <ErrorBoundary>
       <PrefsProvider>
       <SquadProvider>
+      <TeamLooksProvider>
       <MatchesProvider>
       <LaunchScreen />
       <SyncProvider>
@@ -109,6 +111,7 @@ export default function RootLayout() {
         />
       </SyncProvider>
       </MatchesProvider>
+      </TeamLooksProvider>
       </SquadProvider>
       </PrefsProvider>
       </ErrorBoundary>
