@@ -10,9 +10,9 @@ import { Columns, Page, useLayout } from '../components/layout.tsx';
 import { TossScene, type TossResult } from '../components/TossScene.tsx';
 import { NameSuggestions } from '../components/NameSuggestions.tsx';
 import { auctionState, rosterPlayer, type Auction } from '../engine/auction.ts';
-import { newMatch } from '../engine/engine.ts';
+import { bowlerPlaces, newMatch } from '../engine/engine.ts';
 import { openSeriesBetween, seriesState } from '../engine/stats.ts';
-import type { Match, Rules, SeriesInfo, Team } from '../engine/types.ts';
+import type { BowlerTier, Match, Rules, SeriesInfo, Team } from '../engine/types.ts';
 import { newId, useMatches } from '../store/matches.tsx';
 import { DEFAULT_TEAMS, HOUSE_RULES } from '../engine/squad.ts';
 import { fillSides, strengths } from '../engine/teams.ts';
@@ -117,6 +117,8 @@ function Grip({ index, compact, onStart, onMove, onEnd }: { index: number; compa
 
 /** The lengths most matches are played at, one tap each; any other is a step away. */
 const OVERS = [5, 6, 8, 10, 12, 15, 20];
+/** Up to this many overs the house bowling limits hold; past it each match sets its own. */
+const LONG_MATCH = 10;
 
 /** A step's heading: its number in a green disc, what it is, and in grey what it's for. */
 function StepHead({ n, title, sub, flush, top }: { n: number; title: string; sub?: string; flush?: boolean; top?: number }) {
@@ -458,8 +460,20 @@ function NewMatchScreen() {
           { name: '', players: resize([], size) },
         ],
   );
-  // Only the length is chosen here; the club's house rules are the same every match.
+  // The length is chosen here; the club's house rules are the same every match, but for its bowling limits past ten overs.
   const [rules, setRules] = useState<Omit<Rules, 'playersPerSide'>>(() => ({ ...HOUSE_RULES, overs: (source ?? last)?.rules.overs ?? 10 }));
+  // A longer match sets its own bowling limits: the overs everyone may bowl, and groups allowed more. They start from
+  // the last long match's, else from the house rules (two each, two bowlers on three).
+  const [bowling, setBowling] = useState<{ limit: number; tiers: BowlerTier[] }>(() => {
+    const was = (source ?? last)?.rules;
+    if (was && was.overs > LONG_MATCH && was.bowlerTiers) return { limit: was.maxOversPerBowler ?? 2, tiers: was.bowlerTiers };
+    return { limit: HOUSE_RULES.maxOversPerBowler ?? 2, tiers: [{ count: HOUSE_RULES.extraOverBowlers ?? 2, overs: (HOUSE_RULES.maxOversPerBowler ?? 2) + 1 }] };
+  });
+  const long = rules.overs > LONG_MATCH;
+  // What the match is played under: the house limits up to ten overs, the ones set here past that.
+  const playedRules: Omit<Rules, 'playersPerSide'> = long
+    ? (({ extraOverBowlers: _old, ...r }) => ({ ...r, maxOversPerBowler: bowling.limit, bowlerTiers: bowling.tiers.filter((t) => t.count > 0 && t.overs > bowling.limit) }))(rules)
+    : rules;
   // The next match of a series carries the series on; otherwise a series can be started here.
   const ongoing = continueSeries === 'next' && source?.series ? seriesState(matches.filter((m) => m.series?.id === source.series!.id)) : null;
   // A new series after one ended: the same two sides, a series again, as long as the last one.
@@ -567,7 +581,7 @@ function NewMatchScreen() {
     ) as [Team, Team];
     // The longer side's count; the other plays short.
     const sideSize = Math.max(lineUps[0].length, lineUps[1].length);
-    const match = newMatch(newId(), built, { ...rules, playersPerSide: sideSize }, {
+    const match = newMatch(newId(), built, { ...playedRules, playersPerSide: sideSize }, {
       winner: built[Number(tossWinner)].id,
       choice,
     });
@@ -764,6 +778,42 @@ function NewMatchScreen() {
       </PressableScale>
     </View>
   );
+  // Past ten overs: how many overs everyone may bowl, then groups allowed more ("one can bowl 4, two can bowl 3").
+  const setTier = (i: number, tier: Partial<BowlerTier>) => setBowling((b) => ({ ...b, tiers: b.tiers.map((t, k) => (k === i ? { ...t, ...tier } : t)) }));
+  const bowlingLimits = (
+    <>
+      <View style={styles.divider} />
+      <Text style={styles.bowlHead}>Bowling</Text>
+      <Stepper
+        label="Overs each"
+        hint="Every bowler"
+        value={bowling.limit}
+        min={1}
+        max={rules.overs}
+        onChange={(limit) => setBowling((b) => ({ limit, tiers: b.tiers.map((t) => ({ ...t, overs: Math.max(t.overs, limit + 1) })) }))}
+      />
+      {bowling.tiers.map((t, i) => (
+        <View key={i} style={styles.tier}>
+          <View style={styles.tierHead}>
+            <Text style={styles.tierTitle}>
+              {t.count} can bowl {t.overs}
+            </Text>
+            <IconButton icon="close" label="Remove this group" tint={colors.faint} onPress={() => setBowling((b) => ({ ...b, tiers: b.tiers.filter((_, k) => k !== i) }))} />
+          </View>
+          <Stepper label="Bowlers" value={t.count} min={1} max={size} onChange={(count) => setTier(i, { count })} />
+          <Stepper label="Overs" value={t.overs} min={bowling.limit + 1} max={rules.overs} onChange={(overs) => setTier(i, { overs })} />
+        </View>
+      ))}
+      {bowling.tiers.length < 3 && (
+        <Button
+          variant="ghost"
+          icon="add"
+          label="Let some bowl more"
+          onPress={() => setBowling((b) => ({ ...b, tiers: [...b.tiers, { count: 1, overs: Math.max(b.limit + 1, ...b.tiers.map((t) => t.overs + 1)) }] }))}
+        />
+      )}
+    </>
+  );
   const formatCard = (
     <Card style={{ paddingVertical: space.sm, borderRadius: 24 }}>
       {/* Any other length, only once asked for: the chips above cover the usual ones. */}
@@ -774,10 +824,12 @@ function NewMatchScreen() {
         </>
       )}
       <Stepper label="Players" hint="Per side" value={size} min={2} max={11} onChange={setSizeAll} />
+      {long && bowlingLimits}
       {(() => {
         // Can the side bowl the whole innings under the limit?
-        const limit = rules.maxOversPerBowler ?? 0;
-        const room = limit ? size * limit + Math.min(rules.extraOverBowlers ?? 0, size) : Infinity;
+        const limit = playedRules.maxOversPerBowler ?? 0;
+        const extra = bowlerPlaces(playedRules as Rules).slice(0, Math.max(0, size));
+        const room = limit ? (size - extra.length) * limit + extra.reduce((n, o) => n + o, 0) : Infinity;
         return room < rules.overs ? (
           <Text style={[styles.help, { marginLeft: 0, paddingBottom: space.sm, color: colors.gold }]}>
             {size} bowlers can only bowl {room} of the {rules.overs} overs under this limit. When everyone has bowled their share,
@@ -1098,6 +1150,10 @@ const styles = StyleSheet.create({
   },
   vsText: { color: colors.bg, ...font.heavy, fontSize: 15, fontStyle: 'italic' },
   divider: { height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+  bowlHead: { color: colors.text, fontSize: 15, ...font.bold, marginTop: space.md },
+  tier: { backgroundColor: colors.inset, borderRadius: radius.md, paddingHorizontal: space.md, paddingBottom: space.xs, marginBottom: space.sm },
+  tierHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: space.xs },
+  tierTitle: { color: colors.text, fontSize: 14, ...font.semibold },
   auctionLink: {
     flexDirection: 'row',
     alignItems: 'center',

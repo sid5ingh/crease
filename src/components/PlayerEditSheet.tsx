@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
-import { addNamedPlayer, changePlayer, nameTakenBy, playerName } from '../engine/engine.ts';
+import { addNamedPlayer, changePlayer, hasPlayed, mergePlayers, movePlayer, nameTakenBy, playerName, removePlayer, swapPlayers } from '../engine/engine.ts';
 import { suggestNames } from '../engine/names.ts';
 import { photoKey } from '../engine/photos.ts';
 import type { Match } from '../engine/types.ts';
@@ -103,12 +103,13 @@ function PlayerPicker({
   );
 }
 
-type Mode = 'rename' | 'replace';
+type Mode = 'rename' | 'replace' | 'remove' | 'swap';
 
 /**
  * Change one player in a match's XI: fix their name, or put someone else in their place (a squad player, picked for
- * this match or not, or a new name). Either way their id stays, so every ball, wicket and over goes with the new name,
- * and so do the stats and the photo. Nobody already in either side can be picked.
+ * this match or not, or a new name), keeping every ball, wicket and over with the slot. Or take them out: someone who
+ * never played just goes, someone who did is merged into who it really was (a bowler entered twice for more overs).
+ * Or swap them with someone on the other side, for two players down on the wrong sides.
  */
 export function PlayerEditSheet({
   match,
@@ -126,6 +127,15 @@ export function PlayerEditSheet({
   const [mode, setMode] = useState<Mode>('rename');
   const [draft, setDraft] = useState(current);
   const [error, setError] = useState<string | null>(null);
+  // The teammate (to merge into) or opponent (to swap with) picked, waiting for the confirm.
+  const [picked, setPicked] = useState<string | null>(null);
+  const side = match.teams.find((t) => t.players.some((p) => p.id === playerId));
+  const other = match.teams.find((t) => t !== side);
+  const me = side?.players.find((p) => p.id === playerId);
+  const played = hasPlayed(match, playerId);
+  const mates = (side?.players ?? []).filter((p) => p.id !== playerId && !p.common);
+  const opponents = (other?.players ?? []).filter((p) => !p.common);
+  const save = (next: Match | string, message: string) => (typeof next === 'string' ? setError(next) : onSave(next, message));
 
   const apply = (name: string, replace: boolean) => {
     const next = changePlayer(match, playerId, name, { replace, same: samePerson });
@@ -145,10 +155,13 @@ export function PlayerEditSheet({
           onChange={(m) => {
             setMode(m);
             setError(null);
+            setPicked(null);
           }}
           options={[
             { value: 'rename', label: 'Rename' },
             { value: 'replace', label: 'Replace' },
+            // The common player belongs to both sides: they can only be renamed or replaced.
+            ...(me?.common ? [] : [{ value: 'remove' as const, label: 'Remove' }, { value: 'swap' as const, label: 'Swap' }]),
           ]}
         />
         {mode === 'rename' ? (
@@ -176,6 +189,63 @@ export function PlayerEditSheet({
               </Text>
             )}
             <Button label="Save name" icon="checkmark" disabled={!renameReady} onPress={() => apply(draft, false)} />
+          </>
+        ) : mode === 'remove' ? (
+          <>
+            {!played && side && (
+              <Button
+                variant="ghost"
+                icon="remove-circle-outline"
+                label={`Remove from ${side.name}`}
+                onPress={() => save(removePlayer(match, playerId), `${current} removed from ${side.name}`)}
+              />
+            )}
+            <Text style={styles.hint}>
+              {played
+                ? `${current} batted, bowled or fielded. Who was it really? Their runs, overs and catches move to them.`
+                : 'Same person as someone else here? Merge them into one.'}
+            </Text>
+            <View style={styles.chips}>
+              {mates.map((p) => (
+                <Chip key={p.id} icon="link-outline" label={playerName(match, p.id)} selected={picked === p.id} onPress={() => (setPicked(p.id), setError(null))} />
+              ))}
+            </View>
+            {error && (
+              <Text style={styles.error} accessibilityRole="alert">
+                {error}
+              </Text>
+            )}
+            {picked && (
+              <Button
+                icon="link-outline"
+                label={`Merge into ${playerName(match, picked)}`}
+                onPress={() => save(mergePlayers(match, playerId, picked), `${current} merged into ${playerName(match, picked)}`)}
+              />
+            )}
+          </>
+        ) : mode === 'swap' ? (
+          <>
+            <Text style={styles.hint}>On the wrong side? Swap with someone from {other?.name}: each takes the other’s place.</Text>
+            <View style={styles.chips}>
+              {opponents.map((p) => (
+                <Chip key={p.id} icon="swap-horizontal" label={playerName(match, p.id)} selected={picked === p.id} onPress={() => (setPicked(p.id), setError(null))} />
+              ))}
+            </View>
+            {error && (
+              <Text style={styles.error} accessibilityRole="alert">
+                {error}
+              </Text>
+            )}
+            {picked && (
+              <Button
+                icon="swap-horizontal"
+                label={`Swap with ${playerName(match, picked)}`}
+                onPress={() => save(swapPlayers(match, playerId, picked), `${current} and ${playerName(match, picked)} swapped sides`)}
+              />
+            )}
+            {!played && other && (
+              <Button variant="ghost" icon="arrow-forward" label={`Just move to ${other.name}`} onPress={() => save(movePlayer(match, playerId), `${current} moved to ${other.name}`)} />
+            )}
           </>
         ) : (
           <PlayerPicker

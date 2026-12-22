@@ -51,6 +51,7 @@ import {
   allOutAt,
   canUndo,
   movePlayer,
+  bowlingLimitText,
   chaseTargetInfo,
   describeEvent,
   highlights,
@@ -1246,9 +1247,8 @@ export default function LiveMatch() {
     const usable = (id: string) => (limitOff ? !s.barred.includes(id) : withinLimit(id));
     const rank = (id: string) => (id === fromThisEnd && usable(id) ? 0 : !usable(id) ? 3 : s.bowlers.some((b) => b.id === id && b.balls) ? 1 : 2);
     const ids = s.bowlingTeam.players.map((p) => p.id).sort((a, b) => rank(a) - rank(b));
-    const limit = match.rules.maxOversPerBowler;
-    const extra = match.rules.extraOverBowlers ?? 0;
-    const limitText = limit ? (extra ? ` · ${extra} can bowl ${limit + 1}, the rest ${limit}` : ` · ${limit} over${limit === 1 ? '' : 's'} each`) : '';
+    const limits = bowlingLimitText(match.rules);
+    const limitText = limits ? ` · ${limits}` : '';
     body = (
       <PlayerPicker
         title={s.legalBalls === 0 ? 'Opening bowler' : `Over ${Math.floor(s.legalBalls / 6) + 1}`}

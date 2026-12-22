@@ -1,7 +1,7 @@
 /// <reference types="node" />
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { addEvent, addNamedPlayer, addPlayer, changePlayer, couldComeIn, nameTakenBy, creaseAt, laterArrival, notOutAt, movePlayer, renamePlayer, describeEvent, dismissal, highlights, matchState, newMatch, oversLeft, replaceBall, replaceOver, retirements, setOvers, setRetirement, startSuperOver, undo, type OverBall } from './engine.ts';
+import { addEvent, addNamedPlayer, addPlayer, bowlingLimitText, changePlayer, hasPlayed, mergePlayers, removePlayer, swapPlayers, couldComeIn, nameTakenBy, creaseAt, laterArrival, notOutAt, movePlayer, renamePlayer, describeEvent, dismissal, highlights, matchState, newMatch, oversLeft, replaceBall, replaceOver, retirements, setOvers, setRetirement, startSuperOver, undo, type OverBall } from './engine.ts';
 import { momChoices, playerOfTheMatch } from './stats.ts';
 import type { BallEvent, InningsEvent, Match, Rules, Team } from './types.ts';
 
@@ -865,4 +865,72 @@ test('last man standing: the lone batter is credited with every run, after singl
   assert.equal(a2.runs, 11);
   assert.equal(s.runs, 11);
   assert.equal(s.striker, 'a2');
+});
+
+test('bowler tiers: one bowls four, two bowl three, the rest two', () => {
+  let m = start(setup({ overs: 20, maxOversPerBowler: 2, bowlerTiers: [{ count: 1, overs: 4 }, { count: 2, overs: 3 }] }, 6));
+  const over = (bowler: string) => {
+    m = play(m, { type: 'bowler', bowler }, ball(0), ball(0), ball(0), ball(0), ball(0), ball(0));
+  };
+  // b1 opens, then b2, b1, b2, b1, b3: b1 has three (on its way to four), b2 two, b3 one.
+  m = play(m, ball(0), ball(0), ball(0), ball(0), ball(0), ball(0));
+  over('b2');
+  over('b1');
+  over('b2');
+  over('b1');
+  over('b3');
+  let s = matchState(m).innings[0];
+  assert.equal(oversLeft(m, s, 'b1'), 1, 'b1 holds the four: one more');
+  assert.equal(oversLeft(m, s, 'b2'), 2, 'nobody has bowled four yet, so b2 could too');
+  over('b1');
+  over('b2');
+  s = matchState(m).innings[0];
+  assert.equal(oversLeft(m, s, 'b1'), 0, 'b1 bowled their four');
+  assert.equal(oversLeft(m, s, 'b2'), 0, 'b2 bowled three');
+  assert.equal(oversLeft(m, s, 'b3'), 2, 'b3 can take the last three');
+  over('b3');
+  over('b3');
+  s = matchState(m).innings[0];
+  assert.equal(oversLeft(m, s, 'b4'), 2, 'every place is taken, so b4 stops at two');
+  assert.equal(bowlingLimitText(m.rules), '1 can bowl 4, 2 can bowl 3, the rest 2');
+  assert.equal(bowlingLimitText({ ...m.rules, bowlerTiers: [] }), '2 overs each');
+});
+
+test('a bowler entered twice is merged back into one, overs and all', () => {
+  let m = start(setup({ overs: 3 }, 5));
+  m = play(m, ball(1), ball(0), ball(0), ball(0), ball(0), ball(4));
+  m = play(m, { type: 'bowler', bowler: 'b2' }, ball(0), ball(0), ball(0, undefined, { kind: 'caught', playerOut: 'a1', fielder: 'b5' }), { type: 'batter', batter: 'a3' });
+  m = play(m, ball(0), ball(0), ball(0), { type: 'bowler', bowler: 'b5' }, ball(2));
+  const merged = mergePlayers(m, 'b5', 'b1') as Match;
+  assert.equal(typeof merged, 'object');
+  assert.ok(!merged.teams[1].players.some((p) => p.id === 'b5'), 'the duplicate slot is gone');
+  const s = matchState(merged).innings[0];
+  const b1 = s.bowlers.find((b) => b.id === 'b1')!;
+  assert.equal(b1.balls, 7, 'the first over and a ball of the third are both b1’s');
+  assert.equal(s.runs, matchState(m).innings[0].runs, 'the score stays');
+  const catcher = merged.innings[0].events.find((e) => e.type === 'ball' && e.wicket)!;
+  assert.equal(catcher.type === 'ball' && catcher.wicket?.fielder, 'b1', 'the catch moves too');
+  assert.match(String(mergePlayers(m, 'a1', 'a3')), /both batted/);
+  assert.match(String(mergePlayers(m, 'a1', 'b1')), /different sides/);
+});
+
+test('removing a player: only one who never played, else merge them', () => {
+  let m = start(setup({ overs: 2 }, 5));
+  m = play(m, ball(1), ball(0));
+  assert.equal(hasPlayed(m, 'a1'), true);
+  assert.equal(hasPlayed(m, 'a5'), false);
+  const gone = removePlayer(m, 'a5') as Match;
+  assert.equal(gone.teams[0].players.length, 4);
+  assert.match(String(removePlayer(m, 'a1')), /merge them/);
+  assert.match(String(removePlayer(m, 'b1')), /merge them/, 'a bowler has played too');
+});
+
+test('two players on the wrong sides swap places, every ball staying in its slot', () => {
+  let m = start(setup({ overs: 2 }, 4));
+  m = play(m, ball(4), ball(1));
+  const swapped = swapPlayers(m, 'a1', 'b3') as Match;
+  assert.equal(swapped.teams[0].players[0].name, 'b3');
+  assert.equal(swapped.teams[1].players[2].name, 'a1');
+  assert.equal(matchState(swapped).innings[0].batters[0].runs, 5, 'the runs were made in that slot, now under the right name');
+  assert.match(String(swapPlayers(m, 'a1', 'a2')), /same side/);
 });

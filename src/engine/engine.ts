@@ -626,6 +626,115 @@ export function changePlayer(
   return { ...match, teams: match.teams.map((t) => ({ ...t, players: t.players.map(next) })) as [Team, Team] };
 }
 
+/** Everything in a match that points at one player, pointed at another: their balls, overs, catches and marks. */
+function repoint(match: Match, from: string, to: string): Match {
+  const id = (x: string) => (x === from ? to : x);
+  const event = (e: InningsEvent): InningsEvent => {
+    switch (e.type) {
+      case 'openers':
+        return { ...e, striker: id(e.striker), nonStriker: id(e.nonStriker) };
+      case 'bowler':
+        return { ...e, bowler: id(e.bowler) };
+      case 'batter':
+      case 'retire':
+        return { ...e, batter: id(e.batter) };
+      case 'ball':
+        return e.wicket ? { ...e, wicket: { ...e.wicket, playerOut: id(e.wicket.playerOut), ...(e.wicket.fielder ? { fielder: id(e.wicket.fielder) } : {}) } } : e;
+      default:
+        return e;
+    }
+  };
+  const marks = (m?: Record<string, string>) => m && Object.fromEntries(Object.entries(m).map(([k, v]) => [k, id(v)]));
+  return {
+    ...match,
+    innings: match.innings.map((inn) => ({ ...inn, events: inn.events.map(event) })),
+    captains: marks(match.captains),
+    keepers: marks(match.keepers),
+    ...(match.mom ? { mom: id(match.mom) } : {}),
+  };
+}
+
+/** Whether a player did anything in the match: batted, bowled, or took a catch, run-out or stumping. */
+export function hasPlayed(match: Match, playerId: string): boolean {
+  const state = matchState(match);
+  if (state.innings.some((inn) => inn.batters.some((b) => b.id === playerId) || inn.bowlers.some((b) => b.id === playerId && b.balls > 0))) return true;
+  return match.innings.some((inn) => inn.events.some((e) => e.type === 'ball' && e.wicket?.fielder === playerId));
+}
+
+/** A change to the XI must leave every innings ending as it did: a side can't become all out, or stop being. */
+const sameEnding = (before: Match, after: Match) => {
+  const a = matchState(before);
+  const b = matchState(after);
+  return a.result === b.result && a.innings.every((inn, i) => inn.status === b.innings[i]?.status && inn.wickets === b.innings[i]?.wickets);
+};
+
+/**
+ * Two slots in one side that were one person (a bowler entered twice to bowl more overs, a typo picked as a new
+ * name): `from` goes, and every ball, over, wicket and catch of theirs becomes `into`'s. Not across sides, not the
+ * common player, and not two who batted in the same innings. The new match, or why not.
+ */
+export function mergePlayers(match: Match, from: string, into: string): Match | string {
+  const side = match.teams.find((t) => t.players.some((p) => p.id === from));
+  const a = side?.players.find((p) => p.id === from);
+  const b = side?.players.find((p) => p.id === into);
+  if (!side || !a) return 'That player isn’t in this match.';
+  if (!b) return `${playerName(match, a.id)} and that player are on different sides.`;
+  if (from === into) return match;
+  if (a.common || b.common) return 'The player who plays for both sides can’t be merged.';
+  const bothBatted = matchState(match).innings.some((inn) => inn.batters.some((x) => x.id === from) && inn.batters.some((x) => x.id === into));
+  if (bothBatted) return `${playerName(match, a.id)} and ${playerName(match, b.id)} both batted in the same innings, so they can’t be one person.`;
+  const moved = repoint(match, from, into);
+  const next = { ...moved, teams: moved.teams.map((t) => (t.id === side.id ? { ...t, players: t.players.filter((p) => p.id !== from) } : t)) as [Team, Team] };
+  if (!sameEnding(match, next)) return `That would change how ${side.name}’s innings ended.`;
+  return next;
+}
+
+/**
+ * Take a player out of a side who was never there: only someone who didn't bat, bowl or field (anyone who did is
+ * merged into whoever it really was). Their captaincy, gloves or award go with them. The new match, or why not.
+ */
+export function removePlayer(match: Match, playerId: string): Match | string {
+  const side = match.teams.find((t) => t.players.some((p) => p.id === playerId));
+  const player = side?.players.find((p) => p.id === playerId);
+  if (!side || !player) return 'That player isn’t in this match.';
+  if (player.common) return `${playerName(match, player.id)} plays for both sides: replace them instead.`;
+  if (hasPlayed(match, playerId)) return `${playerName(match, player.id)} batted, bowled or fielded: merge them into who it really was.`;
+  if (side.players.length <= 2) return `${side.name} would be left with only ${side.players.length - 1}.`;
+  const unmark = (m?: Record<string, string>) => m && Object.fromEntries(Object.entries(m).filter(([, v]) => v !== playerId));
+  const { mom, ...rest } = match;
+  const next: Match = {
+    ...rest,
+    ...(mom && mom !== playerId ? { mom } : {}),
+    teams: match.teams.map((t) => (t.id === side.id ? { ...t, players: t.players.filter((p) => p.id !== playerId) } : t)) as [Team, Team],
+    captains: unmark(match.captains),
+    keepers: unmark(match.keepers),
+  };
+  if (!sameEnding(match, next)) return `${side.name} were all out with ${playerName(match, player.id)} in the side, so they stay.`;
+  return next;
+}
+
+/**
+ * Two players down on the wrong sides: each takes the other's place. The slots stay (every ball in them happened for
+ * that side), so it's the people that change sides: names and roles trade places. Not the common player.
+ */
+export function swapPlayers(match: Match, aId: string, bId: string): Match | string {
+  const sideA = match.teams.find((t) => t.players.some((p) => p.id === aId));
+  const sideB = match.teams.find((t) => t.players.some((p) => p.id === bId));
+  const a = sideA?.players.find((p) => p.id === aId);
+  const b = sideB?.players.find((p) => p.id === bId);
+  if (!sideA || !sideB || !a || !b) return 'That player isn’t in this match.';
+  if (sideA.id === sideB.id) return `${playerName(match, a.id)} and ${playerName(match, b.id)} are on the same side.`;
+  if (a.common || b.common) return 'The player who plays for both sides can’t be swapped.';
+  const as = (p: Player, like: Player): Player => {
+    const { role: _role, ...rest } = p;
+    return { ...rest, name: like.name, ...(like.role ? { role: like.role } : {}) };
+  };
+  return {
+    ...match,
+    teams: match.teams.map((t) => ({ ...t, players: t.players.map((p) => (p.id === aId ? as(p, b) : p.id === bId ? as(p, a) : p)) })) as [Team, Team],
+  };
+}
+
 export function teamById(match: Match, id: string): Team {
   const team = match.teams.find((t) => t.id === id);
   if (!team) throw new Error(`Unknown team ${id}`);
@@ -1220,14 +1329,48 @@ export function highlights(before: InningsState, after: InningsState): Highlight
   return out;
 }
 
-/** Overs a bowler has left under the per-bowler limit, or null when there is no limit. */
+/**
+ * The places above the per-bowler limit, longest first: `[4, 3, 3]` for one bowler on four and two on three. From the
+ * tiers when set, else from the older "this many bowl one over more".
+ */
+export function bowlerPlaces(rules: Rules): number[] {
+  const limit = rules.maxOversPerBowler ?? 0;
+  const tiers = rules.bowlerTiers ?? (rules.extraOverBowlers ? [{ count: rules.extraOverBowlers, overs: limit + 1 }] : []);
+  return tiers
+    .filter((t) => t.overs > limit)
+    .flatMap((t) => Array.from({ length: Math.max(0, t.count) }, () => t.overs))
+    .sort((a, b) => b - a);
+}
+
+/** The bowling limits in a few words: "1 can bowl 4, 2 can bowl 3, the rest 2", or "2 overs each". Empty without a limit. */
+export function bowlingLimitText(rules: Rules): string {
+  const limit = rules.maxOversPerBowler ?? 0;
+  if (!limit) return '';
+  const counts = new Map<number, number>();
+  for (const o of bowlerPlaces(rules)) counts.set(o, (counts.get(o) ?? 0) + 1);
+  if (!counts.size) return `${limit} over${limit === 1 ? '' : 's'} each`;
+  return [...[...counts].map(([overs, n]) => `${n} can bowl ${overs}`), `the rest ${limit}`].join(', ');
+}
+
+/**
+ * Overs a bowler has left under the limits, or null when there is no limit. Bowlers already past the limit hold the
+ * places above it (each the smallest place that fits what they've bowled), and this bowler may still take the
+ * longest place left.
+ */
 export function oversLeft(match: Match, s: InningsState, bowlerId: string): number | null {
   const limit = match.rules.maxOversPerBowler;
   if (!limit) return null;
   const oversOf = (id: string) => Math.ceil((s.bowlers.find((b) => b.id === id)?.balls ?? 0) / 6);
-  const bowled = oversOf(bowlerId);
-  // A bowler past the limit has used one of the extra-over places; others can take one while places are left.
-  const extended = s.bowlers.filter((b) => b.id !== bowlerId && oversOf(b.id) > limit).length;
-  const mayExtend = bowled > limit || extended < (match.rules.extraOverBowlers ?? 0);
-  return Math.max(0, (mayExtend ? limit + 1 : limit) - bowled);
+  const places = bowlerPlaces(match.rules);
+  const others = s.bowlers
+    .filter((b) => b.id !== bowlerId)
+    .map((b) => oversOf(b.id))
+    .filter((o) => o > limit)
+    .sort((a, b) => b - a);
+  for (const o of others) {
+    // The smallest place that still covers them; past every place (the limits changed), the longest one left.
+    const fits = places.reduce((best, p, i) => (p >= o && (best < 0 || p < places[best]!) ? i : best), -1);
+    places.splice(fits >= 0 ? fits : 0, 1);
+  }
+  return Math.max(0, Math.max(limit, places[0] ?? 0) - oversOf(bowlerId));
 }

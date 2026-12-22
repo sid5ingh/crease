@@ -17,8 +17,13 @@ export type Rules = {
   lastManStands: boolean;
   /** Most overs one bowler may bowl in an innings; 0 or missing means no limit. */
   maxOversPerBowler?: number;
-  /** How many bowlers may bowl one over more than that limit (e.g. two bowl 3, the rest 2). */
+  /** How many bowlers may bowl one over more than that limit (e.g. two bowl 3, the rest 2). Older matches only. */
   extraOverBowlers?: number;
+  /**
+   * Bowlers allowed more than the limit, a few at a time: `{ count: 1, overs: 4 }, { count: 2, overs: 3 }` lets one bowl
+   * four and two bowl three, the rest the limit. Takes the place of `extraOverBowlers` when set.
+   */
+  bowlerTiers?: BowlerTier[];
   /** The ball after a no-ball is a free hit: only a run out counts. */
   freeHit?: boolean;
   /**
@@ -27,6 +32,9 @@ export type Rules = {
    */
   bouncer?: { fair: number; calledAs: 'wide' | 'noball' };
 };
+
+/** `count` bowlers may bowl up to `overs` each. */
+export type BowlerTier = { count: number; overs: number };
 
 export type Extra = 'wide' | 'noball' | 'bye' | 'legbye';
 
