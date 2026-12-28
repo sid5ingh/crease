@@ -57,7 +57,7 @@ service cloud.firestore {
 
     // Matches: editors (role 'scorer') add matches and score them while they're on; once a match is finished only the
     // owner can change it, and only the owner deletes one.
-    match /clubs/{id}/matches/{match} {
+    match /clubs/{id}/matches/{matchId} {
       allow read: if canRead(id);
       allow create: if canWrite(id) && request.resource.data.by == email();
       allow update: if signedIn() && request.resource.data.by == email() && (isOwner(id)
