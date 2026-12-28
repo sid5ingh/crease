@@ -39,6 +39,7 @@ import { useAccess } from '../../store/sync.tsx';
 import { colors, font, kitOf, ownTeamTheme, radius, space, type, sideTint, FIELD } from '../../theme.ts';
 import { KitWall } from '../../components/Kit.tsx';
 import { useTeamLooks } from '../../store/teamLooks.tsx';
+import { isCopan } from '../../store/club.ts';
 
 // The sides: how strong each is on current form, and two even sides from whoever turns up today.
 
@@ -692,7 +693,7 @@ function RecommendView({ table }: { table: Map<string, Strength> }) {
       const players = side.map((p) => ({
         id: was?.players.find((x) => nameKey(x.name) === nameKey(p.name))?.id ?? newId(),
         name: p.name,
-        role: squad.find((s) => nameKey(s.name) === nameKey(p.name))?.role ?? DEFAULT_SQUAD.find((s) => nameKey(s.name) === nameKey(p.name))?.role,
+        role: squad.find((s) => nameKey(s.name) === nameKey(p.name))?.role ?? (isCopan ? DEFAULT_SQUAD.find((s) => nameKey(s.name) === nameKey(p.name))?.role : undefined),
       }));
       const idOf = (name?: string) => players.find((p) => name && nameKey(p.name) === nameKey(name))?.id;
       return { id: was?.id ?? newId(), name: d.name, players, captain: idOf(captainOf(i)), keeper: idOf(side.find((p) => p.keeper)?.name) };

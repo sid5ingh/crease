@@ -1,12 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { CLUB_DOMAIN, CLUB_OWNER, LIVE_HOST, useClubSync, type ClubRole } from '../store/sync.tsx';
+import { currentClub, isCopan, knownClubs, switchClub } from '../store/club.ts';
 import { colors, font, radius, space } from '../theme.ts';
 import { Icon } from './Icon.tsx';
 import { Button, Card, Chip, SectionLabel, Segmented, Sheet, type IconName } from './ui.tsx';
 import { Pulse } from './motion.tsx';
 
-// Settings › Club sync: sign in, what this phone can do in the club, when it last synced; the admin's members list.
+// Settings › Club sync: sign in, what this phone can do in the club, when it last synced; the owner's invite link,
+// requests and members list; and the clubs this phone has been in, to switch between or start a new one.
 
 export const ROLE: Record<ClubRole, string> = { owner: 'Admin', scorer: 'Editor', viewer: 'Viewer' };
 const ROLE_LOOK: Record<ClubRole, { icon: IconName; tint: string; bg: string; fg: string }> = {
@@ -162,9 +164,9 @@ function Members() {
       <SectionLabel right={<Text style={styles.count}>{list.length}</Text>}>Members</SectionLabel>
       <Card style={{ gap: space.md }}>
         <Text style={styles.note}>
-          Everyone with a {CLUB_DOMAIN} Google account can already see and export everything. Add people here to make them
-          editors, who start and score matches (or to let someone outside {CLUB_DOMAIN} view). The squad and sides stay
-          yours to change.
+          {isCopan
+            ? `Everyone with a ${CLUB_DOMAIN} Google account can already see and export everything. Add people here to make them editors, who start and score matches (or to let someone outside ${CLUB_DOMAIN} view). The squad and sides stay yours to change.`
+            : 'Add people by their Google email: editors start and score matches, viewers watch. The squad and sides stay yours to change.'}
         </Text>
         {list.map(([who, role]) => (
           <View key={who} style={styles.member}>
@@ -260,7 +262,7 @@ export function SignOutButton() {
 }
 
 export function ClubSyncSettings() {
-  const { status, user, role, error, signIn, canRequest } = useClubSync();
+  const { status, user, role, error, signIn, canRequest, club } = useClubSync();
   if (status === 'unavailable') {
     return (
       <>
@@ -277,7 +279,7 @@ export function ClubSyncSettings() {
   }
   return (
     <>
-      <GroupHeader icon="people-circle-outline" title="Club sync" hint="Share every match with the club, live" />
+      <GroupHeader icon="people-circle-outline" title={club.name ?? 'Club sync'} hint="Share every match with the club, live" />
       <Card style={{ gap: space.md }}>
         {!user ? (
           <>
@@ -304,8 +306,9 @@ export function ClubSyncSettings() {
             <SyncLine />
             {status === 'not-member' ? (
               <Text style={styles.body}>
-                This account isn’t in the club. Sign in with your {CLUB_DOMAIN} account
-                {canRequest ? ', or ask for access below.' : `, or ask the admin (${CLUB_OWNER}) to add this one.`}
+                {isCopan
+                  ? `This account isn’t in the club. Sign in with your ${CLUB_DOMAIN} account${canRequest ? ', or ask for access below.' : `, or ask the admin (${CLUB_OWNER}) to add this one.`}`
+                  : `This account isn’t in ${club.name ?? 'this club'} yet. Ask to join below, or ask the club’s owner to add it.`}
               </Text>
             ) : role === 'viewer' ? (
               <Text style={styles.note}>Watch and export everything, live.</Text>
@@ -328,8 +331,114 @@ export function ClubSyncSettings() {
           </>
         )}
       </Card>
+      {role === 'owner' && <Invite />}
       {role === 'owner' && <Requests />}
       {role === 'owner' && <Members />}
+      <Clubs />
+    </>
+  );
+}
+
+/** The owner: the link that brings people into the club, to copy or share. */
+function Invite() {
+  const { inviteLink, club } = useClubSync();
+  const [copied, setCopied] = useState(false);
+  const share = async () => {
+    const text = `Join ${club.name ?? 'our club'} on Crease`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) return await navigator.share({ title: text, text, url: inviteLink });
+    } catch {
+      // Closed the share sheet, or it isn't there: copying below still works.
+    }
+    await copy();
+  };
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <>
+      <SectionLabel>Invite</SectionLabel>
+      <Card style={{ gap: space.md }}>
+        <Text style={styles.note}>Anyone who opens this link and signs in can ask to join. You say yes, as an editor or a viewer.</Text>
+        <Text selectable style={styles.link} numberOfLines={2}>
+          {inviteLink}
+        </Text>
+        <View style={styles.memberRow}>
+          <View style={{ flex: 1 }}>
+            <Button icon="share-social-outline" label="Share link" onPress={() => void share()} />
+          </View>
+          <Chip icon={copied ? 'checkmark' : 'link-outline'} label={copied ? 'Copied' : 'Copy'} onPress={() => void copy()} />
+        </View>
+      </Card>
+    </>
+  );
+}
+
+/** The clubs this phone has been in, to open another; and starting a new one, with this account as its owner. */
+function Clubs() {
+  const { user, createClub } = useClubSync();
+  const [starting, setStarting] = useState(false);
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const clubs = knownClubs();
+  const create = async () => {
+    setBusy(true);
+    setProblem(null);
+    try {
+      await createClub(name);
+    } catch {
+      setProblem('Couldn’t start the club. Check the connection and try again.');
+      setBusy(false);
+    }
+  };
+  return (
+    <>
+      <SectionLabel>Clubs</SectionLabel>
+      <Card style={{ gap: 0, paddingVertical: space.sm }}>
+        {clubs.map((c, i) => (
+          <View key={c.id} style={[styles.clubRow, i > 0 && styles.clubRule]}>
+            <Text style={styles.memberEmail} numberOfLines={1}>
+              {c.name}
+            </Text>
+            {c.id === currentClub ? (
+              <View style={styles.here}>
+                <Icon name="checkmark" size={12} color={colors.accentInk} />
+                <Text style={styles.hereText}>This phone</Text>
+              </View>
+            ) : (
+              <Chip icon="swap-horizontal" label="Open" onPress={() => switchClub(c.id)} />
+            )}
+          </View>
+        ))}
+      </Card>
+      {user && (
+        <View style={{ marginTop: space.sm }}>
+          <Button variant="ghost" icon="add" label="Start a new club" onPress={() => setStarting(true)} />
+        </View>
+      )}
+      <Sheet visible={starting} onClose={() => setStarting(false)} title="New club">
+        <View style={{ gap: space.md, paddingBottom: space.md }}>
+          <Text style={styles.note}>You’ll be its owner. It starts empty: add your players and sides, then invite the club.</Text>
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="Club name"
+            placeholderTextColor={colors.faint}
+            autoFocus
+            maxLength={40}
+            style={styles.input}
+          />
+          {problem && <Text style={styles.error}>{problem}</Text>}
+          <Button icon="checkmark" label={busy ? 'Starting…' : 'Start club'} disabled={busy || name.trim().length < 2} onPress={() => void create()} />
+        </View>
+      </Sheet>
     </>
   );
 }
@@ -354,5 +463,10 @@ const styles = StyleSheet.create({
   member: { gap: space.sm, paddingTop: space.sm, borderTopWidth: 1, borderTopColor: colors.border },
   memberEmail: { color: colors.text, fontSize: 15, ...font.semibold },
   memberRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  link: { color: colors.accentInk, fontSize: 14, ...font.semibold },
+  clubRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: 48, justifyContent: 'space-between' },
+  clubRule: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.border },
+  here: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  hereText: { color: colors.accentInk, fontSize: 13, ...font.semibold },
   input: { height: 42, paddingHorizontal: space.md, borderRadius: radius.sm, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.bg, color: colors.text, fontSize: 15, ...font.regular },
 });

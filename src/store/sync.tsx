@@ -4,9 +4,9 @@ import { looksLikeMatch } from '../engine/backup.ts';
 import { matchState } from '../engine/engine.ts';
 import { photoKey, type Photos } from '../engine/photos.ts';
 import { fingerprint, planMatches, planShared, type RemoteMatch } from '../engine/sync.ts';
-import { DEFAULT_TEAMS } from '../engine/squad.ts';
 import type { Match } from '../engine/types.ts';
-import { useMatches } from './matches.tsx';
+import { STARTING_TEAMS, useMatches } from './matches.tsx';
+import { clubKey, currentClub, isCopan, isValidClubId, newClubId, rememberClub, switchClub } from './club.ts';
 import { useSquad } from './squad.ts';
 import { useTeamLooks } from './teamLooks.tsx';
 import { lookKey, type TeamLook, type TeamLooks } from '../engine/teamLooks.ts';
@@ -28,16 +28,18 @@ const FIREBASE = {
  * The one club, and who's in it. The admin runs it (written into the security rules too); anyone signed in with a
  * club Google account (@copancs.com) sees everything; the admin makes scorers, and can let others outside it view.
  */
-const CLUB = 'copan';
+const CLUB = currentClub;
+/** Copan's owner and its Google domain, written into the security rules too. Any other club's owner is the person who
+ * started it, kept in the club's own record. */
 export const CLUB_OWNER = 'siddharth@copancs.com';
 export const CLUB_DOMAIN = 'copancs.com';
 /** Only the live app syncs: a test copy's made-up matches must never reach the club. */
 export const LIVE_HOST = 'sid5ingh.github.io';
 const SHARED = ['squad', 'teams', 'auctions', 'lineups'] as const;
 type SharedKey = (typeof SHARED)[number];
-const LAST_KEY = 'crease.sync.v1';
+const LAST_KEY = clubKey('crease.sync.v1');
 /** Each account's role as last heard from the club, so an editor can score at a ground with no signal. */
-const ROLE_KEY = 'crease.role.v1';
+const ROLE_KEY = clubKey('crease.role.v1');
 
 export type ClubRole = 'owner' | 'scorer' | 'viewer';
 /** Someone asking the admin to be an editor (scorer). Kept under their email; only they and the admin can see it. */
@@ -77,6 +79,12 @@ type ClubSync = {
   setClubPhoto: (id: string, photo: string | null) => Promise<void>;
   /** The admin: set or take away (null) a side's logo for the whole club. */
   setClubLogo: (team: string, look: TeamLook | null) => Promise<void>;
+  /** This phone's club: its id and name (null until the club says). */
+  club: { id: string; name: string | null };
+  /** The link that brings someone into this club. */
+  inviteLink: string;
+  /** Starts a new club with this account as its owner, and opens the app in it. */
+  createClub: (name: string) => Promise<void>;
 };
 
 /** What the phone and the club last agreed on, kept between visits. */
@@ -169,6 +177,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<ClubSync['user']>(null);
   const [role, setRole] = useState<ClubRole | null>(null);
   const [members, setMembers] = useState<ClubSync['members']>({});
+  const [clubName, setClubName] = useState<string | null>(isCopan ? 'Copan' : null);
   const [lastSync, setLastSync] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [requests, setRequests] = useState<EditorRequest[]>([]);
@@ -335,7 +344,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     let gone = false;
     setStatus('syncing');
     // The role this account had last time, straight away: an editor offline at the ground can still score.
-    const known = email === CLUB_OWNER ? 'owner' : readRoles()[email];
+    const known = isCopan && email === CLUB_OWNER ? 'owner' : readRoles()[email];
     if (known) setRole(known);
     firebase().then((fb) => {
       if (gone) return;
@@ -344,18 +353,24 @@ export function SyncProvider({ children }: { children: ReactNode }) {
         club,
         { includeMetadataChanges: true },
         (snap) => {
-          const data = snap.data() as { members?: Record<string, 'scorer' | 'viewer'> } | undefined;
+          const data = snap.data() as { members?: Record<string, 'scorer' | 'viewer'>; owner?: string; name?: string } | undefined;
           if (!snap.exists()) {
             // Offline, a club not in this phone's cache only looks missing: never make it again from here (that would
             // wipe its members). Only the club's own answer that it doesn't exist counts.
             if (snap.metadata.fromCache) return;
-            if (email === CLUB_OWNER) void fb.F.setDoc(club, { owner: CLUB_OWNER, members: {}, createdAt: Date.now() }).catch((e) => setError(why(e)));
+            if (isCopan && email === CLUB_OWNER) void fb.F.setDoc(club, { owner: CLUB_OWNER, members: {}, createdAt: Date.now() }).catch((e) => setError(why(e)));
             else setStatus('not-member');
             return;
           }
           setMembers(data?.members ?? {});
+          const name = data?.name?.trim() || (isCopan ? 'Copan' : null);
+          setClubName(name);
+          if (name) rememberClub(CLUB, name);
+          // The owner: Copan's is written into the rules; any other club's is the person who started it. Copan also lets
+          // everyone with a copancs.com account watch.
+          const owner = isCopan ? CLUB_OWNER : (data?.owner ?? '').toLowerCase();
           const mine: ClubRole | null =
-            email === CLUB_OWNER ? 'owner' : (data?.members?.[email] ?? (email.endsWith(`@${CLUB_DOMAIN}`) ? 'viewer' : null));
+            email === owner ? 'owner' : (data?.members?.[email] ?? (isCopan && email.endsWith(`@${CLUB_DOMAIN}`) ? 'viewer' : null));
           if (!snap.metadata.fromCache) rememberRole(email, mine);
           setRole(mine);
           if (!mine) setStatus('not-member');
@@ -456,7 +471,8 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     };
   }, [web, role, ready, soon]);
 
-  // Editor requests: the admin sees every one waiting; anyone else, their own.
+  // Editor requests: the owner sees every one waiting; anyone else, their own.
+  const owner = role === 'owner';
   useEffect(() => {
     if (!web || !email) return;
     let stop = () => {};
@@ -465,7 +481,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       if (gone) return;
       const col = fb.F.collection(fb.db, 'clubs', CLUB, 'requests');
       const quiet = () => {};
-      if (email === CLUB_OWNER) {
+      if (owner) {
         stop = fb.F.onSnapshot(
           col,
           (snap) => {
@@ -485,7 +501,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
       setRequests([]);
       setMyRequest(null);
     };
-  }, [web, email]);
+  }, [web, email, owner]);
 
   // Anything changed on this phone: sync it.
   useEffect(() => {
@@ -522,7 +538,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     const synced = local.current.matches.filter((m) => agreed[m.id] && agreed[m.id] === fingerprint(JSON.stringify(m))).map((m) => m.id);
     apply.current.fromClub([], synced);
     apply.current.setShared({ squad: [], auctions: [], lineups: [] });
-    apply.current.setTeams(DEFAULT_TEAMS);
+    apply.current.setTeams(STARTING_TEAMS);
     last.current = { matches: {}, shared: {} };
     writeLast(last.current);
     rememberRole(email, null);
@@ -598,10 +614,27 @@ export function SyncProvider({ children }: { children: ReactNode }) {
     [web, user],
   );
 
-  const canRequest = Boolean(user && (user.email.endsWith(`@${CLUB_DOMAIN}`) || members[user.email]));
+  // Copan: a copancs.com account, or someone already added. Any other club: anyone signed in who came by its link.
+  const canRequest = Boolean(user && (!isCopan || user.email.endsWith(`@${CLUB_DOMAIN}`) || members[user.email]));
+
+  const createClub = useCallback(
+    async (name: string) => {
+      const title = name.trim().replace(/\s+/g, ' ').slice(0, 40);
+      if (!web || !user || title.length < 2) return;
+      const fb = await firebase();
+      const id = newClubId(title);
+      if (!isValidClubId(id)) throw new Error('Try another name.');
+      await fb.F.setDoc(fb.F.doc(fb.db, 'clubs', id), { owner: user.email, name: title, members: {}, createdAt: Date.now() });
+      rememberClub(id, title);
+      switchClub(id);
+    },
+    [web, user],
+  );
+  const inviteLink = `https://${LIVE_HOST}/crease/?club=${CLUB}`;
+  const club = useMemo(() => ({ id: CLUB, name: clubName }), [clubName]);
   const value = useMemo<ClubSync>(
-    () => ({ status, user, role, members, lastSync, error, online, pending, canRequest, signIn, signOut, setMember, requests, myRequest, requestEditor, cancelRequest, answerRequest, clubPhotos, setClubPhoto, setClubLogo }),
-    [status, user, role, members, lastSync, error, online, pending, canRequest, signIn, signOut, setMember, requests, myRequest, requestEditor, cancelRequest, answerRequest, clubPhotos, setClubPhoto, setClubLogo],
+    () => ({ status, user, role, members, lastSync, error, online, pending, canRequest, signIn, signOut, setMember, requests, myRequest, requestEditor, cancelRequest, answerRequest, clubPhotos, setClubPhoto, setClubLogo, club, inviteLink, createClub }),
+    [status, user, role, members, lastSync, error, online, pending, canRequest, signIn, signOut, setMember, requests, myRequest, requestEditor, cancelRequest, answerRequest, clubPhotos, setClubPhoto, setClubLogo, club, inviteLink, createClub],
   );
   return <Context.Provider value={value}>{children}</Context.Provider>;
 }

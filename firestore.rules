@@ -3,15 +3,17 @@ rules_version = '2';
 // Who may read and change Crease's club data in Firestore (project crease-29555).
 // Paste this into Firebase console › Firestore Database › Rules, then Publish.
 //
-// - The admin (siddharth@copancs.com) can do everything, and is the only one who can change who's in the club.
-// - Anyone signed in with a copancs.com Google account can read everything (and so export it on their phone).
-// - People the admin adds as 'scorer' (shown as Editor) can start matches and score them; once a match is finished only
-//   the admin can change it. Only the admin changes the squad, sides, auctions and line-ups, or deletes a match.
-// - Anyone with a copancs.com account, or someone the admin already added, can ask to be an editor; only they and the
-//   admin can see their request.
-// - Everyone in the club can set their own photo; the admin can set anyone's.
-// - Everyone in the club sees the sides' logos; only the admin changes them.
-// - People the admin adds as 'viewer' (outside copancs.com) can read everything.
+// Every club lives under /clubs/{club}, with its owner and members in the club's own record.
+// - Copan (/clubs/copan), the club Crease was made for, works as it always has: the admin (siddharth@copancs.com) can
+//   do everything and is the only one who changes who's in it, and anyone signed in with a copancs.com Google account
+//   can read everything.
+// - Anyone signed in can start a new club, and is its owner: the same powers in their club as the admin has in Copan.
+// - In every club: people the owner adds as 'scorer' (shown as Editor) can start matches and score them; once a match
+//   is finished only the owner can change it. Only the owner changes the squad, sides, auctions, line-ups and logos,
+//   or deletes a match. People added as 'viewer' can read everything.
+// - Asking to be an editor: in Copan, a copancs.com account or someone the admin already added; in any other club,
+//   anyone signed in (they came by its invite link). Only they and the owner can see their request.
+// - Everyone in a club can set their own photo; the owner can set anyone's.
 // - Nobody else can read or write anything.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -21,75 +23,83 @@ service cloud.firestore {
     function email() {
       return request.auth.token.email.lower();
     }
-    function isAdmin() {
-      return signedIn() && email() == 'siddharth@copancs.com';
+    function club(id) {
+      return get(/databases/$(database)/documents/clubs/$(id)).data;
     }
-    function club() {
-      return get(/databases/$(database)/documents/clubs/copan).data;
+    // The owner: Copan's admin, or whoever started the club.
+    function isOwner(id) {
+      return signedIn() && ((id == 'copan' && email() == 'siddharth@copancs.com') || (id != 'copan' && email() == club(id).owner));
     }
-    function inDomain() {
-      return signedIn() && email().matches('.*@copancs[.]com$');
+    // Copan lets everyone with a copancs.com account read.
+    function inDomain(id) {
+      return id == 'copan' && signedIn() && email().matches('.*@copancs[.]com$');
     }
-    function role() {
-      return club().members.get(email(), '');
+    function role(id) {
+      return club(id).members.get(email(), '');
     }
-    function canRead() {
-      return isAdmin() || inDomain() || (signedIn() && role() in ['scorer', 'viewer']);
+    function canRead(id) {
+      return isOwner(id) || inDomain(id) || (signedIn() && role(id) in ['scorer', 'viewer']);
     }
-    function canWrite() {
-      return isAdmin() || (signedIn() && role() == 'scorer');
+    function canWrite(id) {
+      return isOwner(id) || (signedIn() && role(id) == 'scorer');
     }
 
-    match /clubs/copan {
-      allow read: if isAdmin() || inDomain() || (signedIn() && email() in resource.data.members);
-      allow create, update, delete: if isAdmin();
+    match /clubs/{id} {
+      allow read: if isOwner(id) || inDomain(id) || (signedIn() && email() in resource.data.members);
+      // Copan is made by its admin; any other club by whoever starts it, as its owner, with nobody else in it yet.
+      allow create: if signedIn()
+        && ((id == 'copan' && email() == 'siddharth@copancs.com')
+          || (id != 'copan' && request.resource.data.owner == email() && request.resource.data.members.size() == 0));
+      // The owner changes who's in it; a club never changes owner.
+      allow update: if isOwner(id) && request.resource.data.get('owner', '') == resource.data.get('owner', '');
+      allow delete: if isOwner(id);
     }
 
     // Matches: editors (role 'scorer') add matches and score them while they're on; once a match is finished only the
-    // admin can change it, and only the admin deletes one.
-    match /clubs/copan/matches/{id} {
-      allow read: if canRead();
-      allow create: if canWrite() && request.resource.data.by == email();
-      allow update: if signedIn() && request.resource.data.by == email() && (isAdmin()
-        || (role() == 'scorer' && resource.data.get('finished', true) == false
+    // owner can change it, and only the owner deletes one.
+    match /clubs/{id}/matches/{match} {
+      allow read: if canRead(id);
+      allow create: if canWrite(id) && request.resource.data.by == email();
+      allow update: if signedIn() && request.resource.data.by == email() && (isOwner(id)
+        || (role(id) == 'scorer' && resource.data.get('finished', true) == false
             && request.resource.data.get('deleted', false) == false));
-      allow delete: if isAdmin();
+      allow delete: if isOwner(id);
     }
 
-    // The squad, the usual sides, auctions and line-ups: everyone in the club reads them, only the admin changes them.
-    match /clubs/copan/shared/{doc} {
-      allow read: if canRead();
-      allow create, update: if isAdmin() && request.resource.data.by == email();
-      allow delete: if isAdmin();
+    // The squad, the usual sides, auctions and line-ups: everyone in the club reads them, only the owner changes them.
+    match /clubs/{id}/shared/{doc} {
+      allow read: if canRead(id);
+      allow create, update: if isOwner(id) && request.resource.data.by == email();
+      allow delete: if isOwner(id);
     }
 
     // Players' photos, one entry each, at full quality: under a player's email (they set or remove their own) or, for a
-    // player with no email, under name:<their name> (the admin's). Everyone in the club sees them. Pictures only.
-    match /clubs/copan/photos/{who} {
-      allow read: if canRead();
-      allow create, update: if (isAdmin() || (canRead() && email() == who))
+    // player with no email, under name:<their name> (the owner's). Everyone in the club sees them. Pictures only.
+    match /clubs/{id}/photos/{who} {
+      allow read: if canRead(id);
+      allow create, update: if (isOwner(id) || (canRead(id) && email() == who))
         && request.resource.data.photo is string && request.resource.data.photo.size() < 1000000
         && request.resource.data.photo.matches('data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+')
         && request.resource.data.by == email();
-      allow delete: if isAdmin() || (signedIn() && email() == who);
+      allow delete: if isOwner(id) || (signedIn() && email() == who);
     }
 
     // The sides' logos, one entry a side under its name (a badge, or a picture of its own, and its two colours, as JSON).
-    // Everyone in the club sees them; only the admin changes them.
-    match /clubs/copan/logos/{team} {
-      allow read: if canRead();
-      allow create, update: if isAdmin() && request.resource.data.by == email()
+    // Everyone in the club sees them; only the owner changes them.
+    match /clubs/{id}/logos/{team} {
+      allow read: if canRead(id);
+      allow create, update: if isOwner(id) && request.resource.data.by == email()
         && request.resource.data.json is string && request.resource.data.json.size() < 1000000;
-      allow delete: if isAdmin();
+      allow delete: if isOwner(id);
     }
 
-    // Editor requests: a club account (or someone already added) asks for themselves; only they and the admin see it;
-    // the admin answers.
-    match /clubs/copan/requests/{who} {
-      allow read: if isAdmin() || (signedIn() && email() == who);
-      allow create, update: if (inDomain() || (signedIn() && role() != '')) && email() == who && request.resource.data.email == who
-        && request.resource.data.status == 'pending';
-      allow update, delete: if isAdmin();
+    // Editor requests: someone asks for themselves; only they and the owner see it; the owner answers.
+    match /clubs/{id}/requests/{who} {
+      allow read: if isOwner(id) || (signedIn() && email() == who);
+      allow create, update: if signedIn() && email() == who && request.resource.data.email == who
+        && request.resource.data.status == 'pending'
+        && (id != 'copan' || inDomain(id) || role(id) != '');
+      allow update, delete: if isOwner(id);
       allow delete: if signedIn() && email() == who;
     }
   }

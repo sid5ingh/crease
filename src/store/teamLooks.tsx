@@ -2,14 +2,15 @@ import { File, Paths } from 'expo-file-system';
 import { createContext, createElement, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { lookKey, setTeamLooks, type TeamLook, type TeamLooks } from '../engine/teamLooks.ts';
+import { clubKey } from './club.ts';
 
 // Each side's look (logo and colours). Two sets: the club's, which everyone signed in to the club sees (the sync keeps
 // it current and it's kept here for when there's no signal), and this phone's own, for the app off the club. A side
 // the club has a logo for wears the club's. Both are read at start-up so the first frame already wears them. Every crest
 // and team colour reads them through the engine; anything that draws them subscribes here, so a change shows at once.
 
-const LOCAL_KEY = 'crease.teamLooks.v1';
-const CLUB_KEY = 'crease.clubLooks.v1';
+const LOCAL_KEY = clubKey('crease.teamLooks.v1');
+const CLUB_KEY = clubKey('crease.clubLooks.v1');
 
 const file = (key: string) => new File(Paths.document, `${key}.json`);
 

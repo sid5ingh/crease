@@ -3,14 +3,18 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { mergeMatches } from '../engine/backup.ts';
 import { setUsualSides } from '../engine/stats.ts';
 import { DEFAULT_TEAMS, renameSides, renameTeam, TEAMS_REVISION } from '../engine/squad.ts';
+import { clubKey, isCopan } from './club.ts';
 import type { Match, Team } from '../engine/types.ts';
 
 // Everything lives on the phone (grounds often have no signal). Match files and backups move it between phones.
-const MATCHES_KEY = 'crease.matches.v1';
-const TEAMS_KEY = 'crease.teams.v1';
-const TEAMS_REVISION_KEY = 'crease.teamsRevision.v1';
+// Each club's under its own keys (see store/club): Copan's as they always were.
+const MATCHES_KEY = clubKey('crease.matches.v1');
+const TEAMS_KEY = clubKey('crease.teams.v1');
+const TEAMS_REVISION_KEY = clubKey('crease.teamsRevision.v1');
 /** Matches deleted on this phone by pressing Delete, until the club has been told. */
-const DELETED_KEY = 'crease.deleted.v1';
+const DELETED_KEY = clubKey('crease.deleted.v1');
+/** The sides a club starts with: Copan's two usual sides, or none for any other club. */
+export const STARTING_TEAMS: Team[] = isCopan ? DEFAULT_TEAMS : [];
 /** Left behind by the club sync that used to be here; cleared on start. */
 const OLD_KEYS = ['crease.club.v1', 'crease.dirty.v1'];
 
@@ -103,8 +107,8 @@ export function MatchesProvider({ children }: { children: ReactNode }) {
       setMatches(m);
       // A phone with no saved teams (a new phone, or a new web address) starts with the club's two usual sides; one
       // that has them gets the new line-ups of those two once, when the sides change. Other saved teams stay.
-      if (!t.length) setSavedTeams(DEFAULT_TEAMS);
-      else if (revision < TEAMS_REVISION) setSavedTeams(mergeTeams(t, DEFAULT_TEAMS));
+      if (!t.length) setSavedTeams(STARTING_TEAMS);
+      else if (isCopan && revision < TEAMS_REVISION) setSavedTeams(mergeTeams(t, DEFAULT_TEAMS));
       else setSavedTeams(t);
       if (revision < TEAMS_REVISION) AsyncStorage.setItem(TEAMS_REVISION_KEY, JSON.stringify(TEAMS_REVISION)).catch(() => {});
       setReady(true);

@@ -7,6 +7,7 @@ import { DEFAULT_SQUAD, setUsualKeepers, TEAMS_REVISION, updateSquad, type Squad
 import type { SavedLineup } from '../engine/teams.ts';
 import { photoKey, type Photos } from '../engine/photos.ts';
 import { setRegulars } from '../engine/stats.ts';
+import { clubKey, currentClub, isCopan } from './club.ts';
 
 // The squad, the auctions and the saved line-ups, kept on this phone. Read synchronously at start-up, like the preferences, so the
 // regulars are known before any stats are worked out.
@@ -16,8 +17,10 @@ import { setRegulars } from '../engine/stats.ts';
 /** `photos`: each player's photo, by `photoKey`. */
 type Saved = { squad: SquadPlayer[]; auctions: Auction[]; lineups?: SavedLineup[]; photos?: Photos; revision?: number; keepers?: number };
 
-const KEY = 'crease.squad.v1';
-const fileFor = () => new File(Paths.document, 'crease-squad.json');
+const KEY = clubKey('crease.squad.v1');
+const fileFor = () => new File(Paths.document, isCopan ? 'crease-squad.json' : `crease-squad@${currentClub}.json`);
+/** The squad a club starts with: Copan's regulars, or nobody for any other club. */
+const STARTING_SQUAD = isCopan ? DEFAULT_SQUAD : [];
 
 /** False when the saved squad couldn't be read or kept aside: nothing is saved over it this session. */
 let writable = true;
@@ -35,15 +38,15 @@ function read(): Saved {
           : null;
     const saved = raw ? (JSON.parse(raw) as Partial<Saved>) : {};
     // Squads saved before players had an auction category take the usual one for each regular.
-    let squad = (saved.squad ?? DEFAULT_SQUAD).map((p) => (p.category ? p : { ...p, category: DEFAULT_SQUAD.find((d) => d.id === p.id)?.category }));
+    let squad = (saved.squad ?? STARTING_SQUAD).map((p) => (p.category ? p : { ...p, category: DEFAULT_SQUAD.find((d) => d.id === p.id)?.category }));
     let changed = false;
     // New sides since this phone last looked: rename and add the players they bring, once.
-    if ((saved.revision ?? 1) < TEAMS_REVISION) {
+    if (isCopan && (saved.revision ?? 1) < TEAMS_REVISION) {
       squad = updateSquad(squad);
       changed = true;
     }
     // The club's keepers, set once on a squad saved before they were known.
-    if (raw && !saved.keepers) {
+    if (isCopan && raw && !saved.keepers) {
       squad = setUsualKeepers(squad);
       changed = true;
     }
@@ -56,7 +59,7 @@ function read(): Saved {
       if (raw !== null) {
         if (Platform.OS === 'web') localStorage.setItem(`${KEY}.unreadable.${Date.now()}`, raw);
         else {
-          const spare = new File(Paths.document, `crease-squad.unreadable.${Date.now()}.json`);
+          const spare = new File(Paths.document, `crease-squad${isCopan ? '' : `@${currentClub}`}.unreadable.${Date.now()}.json`);
           spare.create();
           spare.writeSync(raw);
         }
@@ -64,7 +67,7 @@ function read(): Saved {
     } catch {
       writable = false;
     }
-    return { squad: DEFAULT_SQUAD, auctions: [], revision: TEAMS_REVISION, keepers: 1 };
+    return { squad: STARTING_SQUAD, auctions: [], revision: TEAMS_REVISION, keepers: 1 };
   }
 }
 

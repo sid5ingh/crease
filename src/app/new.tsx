@@ -13,8 +13,8 @@ import { auctionState, rosterPlayer, type Auction } from '../engine/auction.ts';
 import { bowlerPlaces, newMatch } from '../engine/engine.ts';
 import { openSeriesBetween, seriesState } from '../engine/stats.ts';
 import type { BowlerTier, Match, Rules, SeriesInfo, Team } from '../engine/types.ts';
-import { newId, useMatches } from '../store/matches.tsx';
-import { DEFAULT_TEAMS, HOUSE_RULES } from '../engine/squad.ts';
+import { newId, STARTING_TEAMS, useMatches } from '../store/matches.tsx';
+import { HOUSE_RULES } from '../engine/squad.ts';
 import { fillSides, strengths } from '../engine/teams.ts';
 import { useSquad } from '../store/squad.ts';
 import { useAccess } from '../store/sync.tsx';
@@ -434,7 +434,7 @@ function NewMatchScreen() {
   // A new match starts from the club's two usual sides, ready to edit, rather than two blank teams.
   const [usual] = useState<[Draft, Draft] | null>(() => {
     if (auctionDrafts || source) return null;
-    const sides = savedTeams.length >= 2 ? savedTeams : DEFAULT_TEAMS;
+    const sides = savedTeams.length >= 2 ? savedTeams : STARTING_TEAMS;
     return sides.length >= 2 ? [draftFrom(sides[0]), draftFrom(sides[1])] : null;
   });
   const [size, setSize] = useState(
